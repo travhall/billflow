@@ -6,6 +6,7 @@ export interface ParsedBillRow {
   dueDay: number;
   dueMonth?: number;
   intervalYears?: number;
+  intervalMonths?: number;
   anchorYear?: number;
   isAutoPay: boolean;
 }
@@ -40,6 +41,7 @@ export function parseBillsCSV(csvText: string): ParseResult {
     const dueDay = parseInt(get("dueday"), 10);
     const dueMonthRaw = get("duemonth");
     const intervalYearsRaw = get("intervalyears");
+    const intervalMonthsRaw = get("intervalmonths");
     const anchorYearRaw = get("anchoryear");
     const autoPayRaw = get("autopay").toLowerCase();
 
@@ -70,14 +72,34 @@ export function parseBillsCSV(csvText: string): ParseResult {
       }
     }
 
+    let intervalMonths: number | undefined;
+    let dueMonth: number | undefined = frequency === "yearly" ? parseInt(dueMonthRaw, 10) : undefined;
+    if (frequency === "monthly" && intervalMonthsRaw) {
+      intervalMonths = parseInt(intervalMonthsRaw, 10);
+      if (isNaN(intervalMonths) || intervalMonths < 1) {
+        errors.push({ row: i + 1, message: `Bill "${name}" has an invalid IntervalMonths` });
+        continue;
+      }
+      if (intervalMonths > 1) {
+        // DueMonth + AnchorYear mark the first due month of the cycle.
+        dueMonth = parseInt(dueMonthRaw, 10);
+        anchorYear = parseInt(anchorYearRaw, 10);
+        if (!dueMonthRaw || isNaN(dueMonth) || dueMonth < 1 || dueMonth > 12 || !anchorYearRaw || isNaN(anchorYear)) {
+          errors.push({ row: i + 1, message: `Bill "${name}" recurs every ${intervalMonths} months and needs a valid DueMonth and AnchorYear (its first due month)` });
+          continue;
+        }
+      }
+    }
+
     valid.push({
       name,
       category,
       defaultAmount: amount,
       frequency: frequency as "monthly" | "yearly",
       dueDay,
-      dueMonth: frequency === "yearly" ? parseInt(dueMonthRaw, 10) : undefined,
+      dueMonth,
       intervalYears,
+      intervalMonths,
       anchorYear,
       isAutoPay: autoPayRaw === "true" || autoPayRaw === "yes",
     });

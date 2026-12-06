@@ -19,6 +19,16 @@ interface BillFormFieldsProps {
   onCorrectPaidPaymentChange?: (checked: boolean) => void;
 }
 
+/**
+ * Clears interval fields that don't apply to the chosen frequency, so a
+ * bill switched from "every 6 months" to yearly (or back) doesn't carry a
+ * stale interval the schedule logic would misread.
+ */
+export function normalizeScheduleFields<T extends { frequency: string; intervalMonths?: number | null; intervalYears?: number | null }>(values: T): T {
+  if (values.frequency === "yearly") return { ...values, intervalMonths: null };
+  return { ...values, intervalYears: null };
+}
+
 export function BillFormFields({
   form,
   notifPermission,
@@ -29,6 +39,8 @@ export function BillFormFields({
 }: BillFormFieldsProps) {
   const frequency = form.watch("frequency");
   const intervalYears = form.watch("intervalYears");
+  const intervalMonths = form.watch("intervalMonths");
+  const isMultiMonth = frequency === "monthly" && intervalMonths > 1;
   const isVariable = form.watch("isVariable");
   const watchedAmount = form.watch("defaultAmount");
   const { toast } = useToast();
@@ -43,6 +55,25 @@ export function BillFormFields({
       toast({ title: "Notifications blocked", description: "Enable notifications in your browser settings.", variant: "destructive" });
     }
   }
+
+  const dueMonthField = (label: string) => (
+    <FormField control={form.control} name="dueMonth" render={({ field }) => (
+      <FormItem>
+        <FormLabel>{label}</FormLabel>
+        <Select onValueChange={(val) => field.onChange(parseInt(val))} value={field.value?.toString() ?? ""}>
+          <FormControl><SelectTrigger><SelectValue placeholder="Select month" /></SelectTrigger></FormControl>
+          <SelectContent>
+            {Array.from({ length: 12 }, (_, i) => (
+              <SelectItem key={i + 1} value={(i + 1).toString()}>
+                {new Date(0, i).toLocaleString('default', { month: 'long' })}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <FormMessage />
+      </FormItem>
+    )} />
+  );
 
   return (
     <>
@@ -112,24 +143,56 @@ export function BillFormFields({
         )} />
       </div>
 
-      {frequency === "yearly" && (
-        <FormField control={form.control} name="dueMonth" render={({ field }) => (
-          <FormItem>
-            <FormLabel>Due Month</FormLabel>
-            <Select onValueChange={(val) => field.onChange(parseInt(val))} value={field.value?.toString() ?? ""}>
-              <FormControl><SelectTrigger><SelectValue placeholder="Select month" /></SelectTrigger></FormControl>
-              <SelectContent>
-                {Array.from({ length: 12 }, (_, i) => (
-                  <SelectItem key={i + 1} value={(i + 1).toString()}>
-                    {new Date(0, i).toLocaleString('default', { month: 'long' })}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <FormMessage />
-          </FormItem>
-        )} />
+      {frequency === "monthly" && (
+        <div className="grid grid-cols-2 gap-4">
+          <FormField control={form.control} name="intervalMonths" render={({ field }) => (
+            <FormItem>
+              <FormLabel>Every N Months</FormLabel>
+              <FormControl>
+                <Input
+                  type="number"
+                  min={1}
+                  placeholder="1"
+                  value={field.value ?? ""}
+                  onChange={(e) => {
+                    const value = e.target.value === "" ? null : parseInt(e.target.value);
+                    field.onChange(value);
+                    // A multi-month bill needs a first due month; start from this month.
+                    if (value && value > 1) {
+                      const now = new Date();
+                      if (!form.getValues("dueMonth")) form.setValue("dueMonth", now.getMonth() + 1);
+                      if (!form.getValues("anchorYear")) form.setValue("anchorYear", now.getFullYear());
+                    }
+                  }}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )} />
+        </div>
       )}
+
+      {isMultiMonth && (
+        <div className="grid grid-cols-2 gap-4">
+          {dueMonthField("First Due Month")}
+          <FormField control={form.control} name="anchorYear" render={({ field }) => (
+            <FormItem>
+              <FormLabel>First Due Year</FormLabel>
+              <FormControl>
+                <Input
+                  type="number"
+                  placeholder={new Date().getFullYear().toString()}
+                  value={field.value ?? ""}
+                  onChange={(e) => field.onChange(e.target.value === "" ? null : parseInt(e.target.value))}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )} />
+        </div>
+      )}
+
+      {frequency === "yearly" && dueMonthField("Due Month")}
 
       {frequency === "yearly" && (
         <div className="grid grid-cols-2 gap-4">

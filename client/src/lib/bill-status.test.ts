@@ -249,3 +249,28 @@ describe("formatRelativeDue", () => {
     expect(formatRelativeDue(new Date(2026, 9, 1, 0, 0), new Date(2026, 8, 23, 23, 30))).toBe("in 8 days");
   });
 });
+
+describe("getBillCycleStatus — every-N-months bills", () => {
+  // Semi-annual bill first due Jan 15, 2027.
+  const semiAnnual = bill({ dueDay: 15, intervalMonths: 6, dueMonth: 1, anchorYear: 2027 });
+
+  it("stays paid for the whole 6-month cycle after the January payment", () => {
+    const payments = [
+      payment({ id: 1, status: "paid", dueDate: "2027-01-15T00:00:00.000" as unknown as Payment["dueDate"] }),
+      payment({ id: 2, status: "pending", dueDate: "2027-07-15T00:00:00.000" as unknown as Payment["dueDate"] }),
+    ];
+    const status = getBillCycleStatus(semiAnnual, payments, new Date(2027, 3, 10)); // April
+    expect(status.status).toBe("paid");
+    expect(status.nextCycle?.dueDate).toEqual(new Date(2027, 6, 15));
+  });
+
+  it("is pending for the next occurrence once its month arrives", () => {
+    const payments = [
+      payment({ id: 1, status: "paid", dueDate: "2027-01-15T00:00:00.000" as unknown as Payment["dueDate"] }),
+      payment({ id: 2, status: "pending", dueDate: "2027-07-15T00:00:00.000" as unknown as Payment["dueDate"] }),
+    ];
+    const status = getBillCycleStatus(semiAnnual, payments, new Date(2027, 6, 1)); // July 1
+    expect(status.status).toBe("pending");
+    expect(status.dueDate).toEqual(new Date(2027, 6, 15));
+  });
+});

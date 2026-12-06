@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { clsx } from "clsx";
 import { format, parseISO } from "date-fns";
 import { formatCurrency } from "@/lib/utils";
+import { describeFrequency } from "@shared/date-utils";
 import { CalendarCheck2, TrendingUp, Receipt, Clock } from "lucide-react";
 import {
   AreaChart,
@@ -79,8 +80,8 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
                 <Badge variant="outline" className="text-[10px] font-normal">
                   {bill.category}
                 </Badge>
-                <Badge variant="outline" className="text-[10px] font-normal capitalize">
-                  {bill.frequency}
+                <Badge variant="outline" className="text-[10px] font-normal">
+                  {describeFrequency(bill)}
                 </Badge>
                 {bill.isAutoPay && (
                   <Badge variant="outline" className="text-[10px] bg-primary/5 text-primary border-primary/20">

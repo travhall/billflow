@@ -9,7 +9,7 @@ multi-tenant auth.
 - **Dashboard** — monthly budget summary, remaining-to-pay, and a
   filterable/sortable table of bills with quick actions (Mark Paid, Pay
   Ahead, Revert to Pending, Archive)
-- **Bills** — monthly, yearly, and multi-year (every N years) frequencies;
+- **Bills** — monthly, every N months (e.g. semi-annual), yearly, and multi-year (every N years) frequencies;
   optional auto-pay, per-bill payment reminders, and variable amounts
 - **Payments** — one row per billing cycle; marking a bill paid
   auto-queues its next cycle, with an optional confirmation number and

@@ -192,7 +192,7 @@ export function MarkPaidDialog() {
               <p className="text-xs text-muted-foreground mt-0.5">
                 Automatically queue the next {bill.frequency === "yearly"
                   ? (bill.intervalYears && bill.intervalYears > 1 ? `${bill.intervalYears}-year` : "annual")
-                  : "monthly"} payment
+                  : (bill.intervalMonths && bill.intervalMonths > 1 ? `${bill.intervalMonths}-month` : "monthly")} payment
               </p>
             </div>
           </div>

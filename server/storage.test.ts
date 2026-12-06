@@ -72,6 +72,15 @@ describe("markPaidAndReset", () => {
     expect(summarize(await allPayments(bill.id))).toEqual([[9, "paid"], [10, "pending"]]);
   });
 
+  it("queues an every-6-months bill's next payment 6 months out", async () => {
+    const bill = await createBill({ intervalMonths: 6, dueMonth: 9, anchorYear: 2026 });
+    const sep = await createPayment(bill.id, SEP);
+
+    const { next } = await storage.markPaidAndReset(sep.id, { amount: "100.00", paidDate: new Date(2026, 8, 2) });
+
+    expect(new Date(next.dueDate).getTime()).toBe(new Date(2027, 2, SEP.getDate()).getTime());
+  });
+
   it("paying ahead queues the following month without duplicating rows", async () => {
     const bill = await createBill();
     const sep = await createPayment(bill.id, SEP);

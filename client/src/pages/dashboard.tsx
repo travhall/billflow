@@ -16,6 +16,7 @@ import { type Bill } from "@shared/schema";
 import { startOfMonth, endOfMonth, parseISO, isBefore, startOfDay, format } from "date-fns";
 import { sumAmounts } from "@/lib/money";
 import { getBillCycleStatus, isDueSoon, formatRelativeDue } from "@/lib/bill-status";
+import { getDueDateForMonth, isEveryMonth } from "@shared/date-utils";
 import { useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
 import {
@@ -180,7 +181,7 @@ function BillTable({
               const latestPaidAhead = item.paidAhead?.[item.paidAhead.length - 1];
               // The date/amount shown is the next payment's once the current cycle is paid.
               const displayDueDate = item.nextCycle?.dueDate ?? item.dueDate;
-              const periodFormat = item.bill.frequency === "yearly" ? "yyyy" : "MMM";
+              const periodFormat = item.bill.frequency === "yearly" ? "yyyy" : isEveryMonth(item.bill) ? "MMM" : "MMM yyyy";
               const paidNote = item.status === "paid" && item.nextCycle
                 ? (latestPaidAhead
                     ? `Paid through ${format(latestPaidAhead.dueDate, periodFormat)}`
@@ -207,7 +208,7 @@ function BillTable({
                   </Badge>
                 </TableCell>
                 <TableCell className="text-muted-foreground whitespace-nowrap">
-                  {format(displayDueDate, item.bill.frequency === "yearly" ? "MMM d, yyyy" : "MMM d")}
+                  {format(displayDueDate, isEveryMonth(item.bill) ? "MMM d" : "MMM d, yyyy")}
                   <span className={clsx("ml-1.5 text-xs", item.status === "overdue" ? "text-rose-500" : "text-muted-foreground/70")}>
                     · {formatRelativeDue(displayDueDate, new Date())}
                   </span>
@@ -387,14 +388,16 @@ export default function Dashboard() {
       });
     };
 
+    // Bills due every month, plus less-frequent ones whose occurrence
+    // falls in this month.
     const monthlyBillStatuses = allBillStatuses.filter(item =>
-      item.bill.frequency === "monthly" ||
-      (item.bill.frequency === "yearly" && item.bill.dueMonth === (today.getMonth() + 1))
+      isEveryMonth(item.bill) ||
+      (item.bill.frequency === "yearly" && item.bill.dueMonth === (today.getMonth() + 1)) ||
+      (item.bill.frequency === "monthly" && getDueDateForMonth(item.bill, today) !== null)
     );
 
-    const annualBillStatuses = allBillStatuses.filter(item =>
-      item.bill.frequency === "yearly"
-    );
+    // Everything not due every month: yearly and every-N-months bills.
+    const annualBillStatuses = allBillStatuses.filter(item => !isEveryMonth(item.bill));
 
     const totalDue = sumAmounts(monthlyBillStatuses.map(item => item.bill.defaultAmount));
     const totalPaid = sumAmounts(
@@ -646,7 +649,7 @@ export default function Dashboard() {
             />
             <BillTable
               items={filteredAnnual}
-              title="Annual Bills Overview"
+              title="Annual & Periodic Bills"
               sortConfig={sortConfig}
               onSort={handleSort}
               onShowHistory={setHistoryBill}

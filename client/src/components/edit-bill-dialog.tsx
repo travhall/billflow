@@ -18,7 +18,7 @@ import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Pencil } from "lucide-react";
 import { getNotificationPermission } from "@/lib/notifications";
-import { BillFormFields } from "@/components/bill-form-fields";
+import { BillFormFields, normalizeScheduleFields } from "@/components/bill-form-fields";
 
 interface EditBillDialogProps {
   bill: Bill;
@@ -45,6 +45,7 @@ export function EditBillDialog({ bill, trigger, currentPaidPayment }: EditBillDi
       dueDay: bill.dueDay,
       dueMonth: bill.dueMonth,
       intervalYears: bill.intervalYears,
+      intervalMonths: bill.intervalMonths,
       anchorYear: bill.anchorYear,
       isAutoPay: bill.isAutoPay,
       archived: bill.archived,
@@ -54,7 +55,7 @@ export function EditBillDialog({ bill, trigger, currentPaidPayment }: EditBillDi
 
   const onSubmit = async (data: any) => {
     try {
-      await updateBill.mutateAsync({ id: bill.id, data });
+      await updateBill.mutateAsync({ id: bill.id, data: normalizeScheduleFields(data) });
 
       if (correctPaidPayment && currentPaidPayment) {
         await updatePaymentRequest(currentPaidPayment.id, { amount: data.defaultAmount });

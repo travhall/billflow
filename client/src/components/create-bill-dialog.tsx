@@ -10,7 +10,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { getNotificationPermission } from "@/lib/notifications";
 import { create } from "zustand";
-import { BillFormFields } from "@/components/bill-form-fields";
+import { BillFormFields, normalizeScheduleFields } from "@/components/bill-form-fields";
 
 interface CreateBillStore {
   isOpen: boolean;
@@ -30,6 +30,7 @@ const formSchema = insertBillSchema.extend({
   dueDay: z.coerce.number().min(1).max(31),
   dueMonth: z.coerce.number().min(1).max(12).optional(),
   intervalYears: z.coerce.number().min(1).nullable().optional(),
+  intervalMonths: z.coerce.number().min(1).nullable().optional(),
   anchorYear: z.coerce.number().nullable().optional(),
   reminderDays: z.number().nullable().optional(),
 });
@@ -49,6 +50,7 @@ export function CreateBillDialog() {
       frequency: "monthly",
       dueDay: 1,
       intervalYears: null,
+      intervalMonths: null,
       anchorYear: null,
       isAutoPay: false,
       archived: false,
@@ -57,7 +59,7 @@ export function CreateBillDialog() {
   });
 
   function onSubmit(values: z.output<typeof formSchema>) {
-    createBill.mutate(values, {
+    createBill.mutate(normalizeScheduleFields(values), {
       onSuccess: () => {
         closeDialog();
         form.reset();

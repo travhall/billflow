@@ -1,3 +1,4 @@
+import { describeFrequency } from "@shared/date-utils";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,7 @@ export function ImportBillsDialog() {
         dueDay: row.dueDay,
         dueMonth: row.dueMonth,
         intervalYears: row.intervalYears,
+        intervalMonths: row.intervalMonths,
         anchorYear: row.anchorYear,
         isAutoPay: row.isAutoPay,
         archived: false,
@@ -76,8 +78,8 @@ export function ImportBillsDialog() {
         <div className="bg-muted/40 p-6 border-b border-border">
           <DialogTitle className="text-xl font-display font-bold text-foreground">Import Bills from CSV</DialogTitle>
           <p className="text-sm text-muted-foreground mt-1">
-            Columns: Name, Category, Amount, Frequency, DueDay, DueMonth, IntervalYears, AnchorYear, AutoPay.
-            IntervalYears/AnchorYear are optional and yearly-only — AnchorYear is required when IntervalYears &gt; 1.
+            Columns: Name, Category, Amount, Frequency, DueDay, DueMonth, IntervalYears, IntervalMonths, AnchorYear, AutoPay.
+            IntervalYears is yearly-only (AnchorYear required when &gt; 1). IntervalMonths is monthly-only — when &gt; 1, DueMonth and AnchorYear give the first due month.
           </p>
         </div>
 
@@ -123,11 +125,13 @@ export function ImportBillsDialog() {
                       <TableCell>{row.name}</TableCell>
                       <TableCell>{row.category}</TableCell>
                       <TableCell>{row.defaultAmount}</TableCell>
-                      <TableCell className="capitalize">{row.frequency}</TableCell>
+                      <TableCell>{describeFrequency(row)}</TableCell>
                       <TableCell>
                         {row.frequency === "yearly"
-                          ? `${row.dueMonth}/${row.dueDay}${row.intervalYears && row.intervalYears > 1 ? ` (every ${row.intervalYears}y from ${row.anchorYear})` : ""}`
-                          : row.dueDay}
+                          ? `${row.dueMonth}/${row.dueDay}${row.intervalYears && row.intervalYears > 1 ? ` from ${row.anchorYear}` : ""}`
+                          : row.intervalMonths && row.intervalMonths > 1
+                            ? `${row.dueDay} (first ${row.dueMonth}/${row.anchorYear})`
+                            : row.dueDay}
                       </TableCell>
                       <TableCell>{row.isAutoPay ? "Yes" : "No"}</TableCell>
                     </TableRow>

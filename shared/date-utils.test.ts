@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getDueDateForMonth, getNextCycleDueDate } from "./date-utils";
+import { getDueDateForMonth, getNextCycleDueDate, getNextOccurrenceDueDate, isEveryMonth, describeFrequency } from "./date-utils";
 
 describe("getNextCycleDueDate", () => {
   it("clamps Jan 31 monthly rollover to Feb 28 in a non-leap year", () => {
@@ -45,5 +45,47 @@ describe("getDueDateForMonth", () => {
     const bill = { frequency: "yearly" as const, dueDay: 15, dueMonth: 1, intervalYears: 5, anchorYear: 2028 };
     expect(getDueDateForMonth(bill, new Date(2030, 0, 1))).toBeNull();
     expect(getDueDateForMonth(bill, new Date(2033, 0, 1))).not.toBeNull();
+  });
+});
+
+describe("every-N-months bills", () => {
+  // Semi-annual: first due Jan 15, 2027, then every 6 months (Jul, Jan, ...).
+  const semiAnnual = { frequency: "monthly" as const, dueDay: 15, intervalMonths: 6, dueMonth: 1, anchorYear: 2027 };
+
+  it("rolls the next cycle forward by intervalMonths, crossing the year", () => {
+    const next = getNextCycleDueDate(new Date(2027, 6, 15), "monthly", null, 6);
+    expect(next).toEqual(new Date(2028, 0, 15));
+  });
+
+  it("clamps the day when rolling into a shorter month", () => {
+    const next = getNextCycleDueDate(new Date(2027, 7, 31), "monthly", null, 6);
+    expect(next).toEqual(new Date(2028, 1, 29));
+  });
+
+  it("returns a due date only in occurrence months", () => {
+    expect(getDueDateForMonth(semiAnnual, new Date(2027, 0, 1))).toEqual(new Date(2027, 0, 15));
+    expect(getDueDateForMonth(semiAnnual, new Date(2027, 6, 1))).toEqual(new Date(2027, 6, 15));
+    expect(getDueDateForMonth(semiAnnual, new Date(2027, 3, 1))).toBeNull();
+    expect(getDueDateForMonth(semiAnnual, new Date(2026, 6, 1))).toBeNull(); // before the first due month
+  });
+
+  it("walks forward to the next occurrence", () => {
+    expect(getNextOccurrenceDueDate(semiAnnual, new Date(2026, 11, 5))).toEqual(new Date(2027, 0, 15));
+    expect(getNextOccurrenceDueDate(semiAnnual, new Date(2027, 2, 10))).toEqual(new Date(2027, 6, 15));
+    expect(getNextOccurrenceDueDate(semiAnnual, new Date(2027, 8, 1))).toEqual(new Date(2028, 0, 15));
+  });
+
+  it("treats intervalMonths null/1 as every month", () => {
+    const monthly = { frequency: "monthly" as const, dueDay: 15, intervalMonths: 1, dueMonth: 1, anchorYear: 2027 };
+    expect(getDueDateForMonth(monthly, new Date(2027, 3, 1))).toEqual(new Date(2027, 3, 15));
+    expect(isEveryMonth(monthly)).toBe(true);
+    expect(isEveryMonth(semiAnnual)).toBe(false);
+    expect(isEveryMonth({ frequency: "yearly" })).toBe(false);
+  });
+
+  it("describes the schedule", () => {
+    expect(describeFrequency(semiAnnual)).toBe("Every 6 months");
+    expect(describeFrequency({ frequency: "monthly" })).toBe("Monthly");
+    expect(describeFrequency({ frequency: "yearly", intervalYears: 2 })).toBe("Every 2 years");
   });
 });

@@ -56,7 +56,52 @@ export interface DueDateInput {
   dueDay: number;
   dueMonth?: number | null;
   intervalYears?: number | null; // yearly only: recur every N years (null/1 = every year)
-  anchorYear?: number | null; // yearly only: first occurrence year, paired with intervalYears
+  intervalMonths?: number | null; // monthly only: recur every N months (null/1 = every month)
+  anchorYear?: number | null; // first occurrence year: paired with intervalYears (yearly) or intervalMonths + dueMonth (monthly)
+}
+
+/** Months between occurrences of a monthly bill (1 = every month). */
+function monthInterval(bill: Pick<DueDateInput, "frequency" | "intervalMonths">): number {
+  if (bill.frequency !== "monthly") return 1;
+  return bill.intervalMonths && bill.intervalMonths > 1 ? bill.intervalMonths : 1;
+}
+
+/**
+ * True for a bill that comes due every single month. False for yearly
+ * bills and for monthly bills on a multi-month interval (e.g. every 6
+ * months), which only occur in some months.
+ */
+export function isEveryMonth(bill: Pick<DueDateInput, "frequency" | "intervalMonths">): boolean {
+  return bill.frequency === "monthly" && monthInterval(bill) === 1;
+}
+
+/** Absolute month number (year * 12 + 0-indexed month), for interval arithmetic. */
+function absMonth(year: number, month: number): number {
+  return year * 12 + month;
+}
+
+/**
+ * First occurrence of a multi-month bill as an absolute month, from its
+ * dueMonth (1-12) and anchorYear. Null when either is missing, in which
+ * case the bill is treated as occurring every month.
+ */
+function monthAnchor(bill: DueDateInput): number | null {
+  if (!bill.dueMonth || !bill.anchorYear) return null;
+  return absMonth(bill.anchorYear, bill.dueMonth - 1);
+}
+
+/**
+ * True when (year, month) is one of a monthly bill's occurrence months.
+ * Always true for every-month bills; for an every-N-months bill, only
+ * months landing exactly on its first due month + k*N (k >= 0) count.
+ */
+function isOccurrenceMonth(bill: DueDateInput, year: number, month: number): boolean {
+  const interval = monthInterval(bill);
+  if (interval <= 1) return true;
+  const anchor = monthAnchor(bill);
+  if (anchor === null) return true;
+  const target = absMonth(year, month);
+  return target >= anchor && (target - anchor) % interval === 0;
 }
 
 /**
@@ -76,13 +121,15 @@ function isOccurrenceYear(bill: DueDateInput, year: number): boolean {
  * at) `referenceDate`. `dueDay` is clamped to the actual number of days
  * in the target month so days 29-31 never overflow into the next month.
  * For a multi-year yearly bill, returns null when `referenceDate`'s year
- * isn't one of the bill's occurrence years.
+ * isn't one of the bill's occurrence years; likewise for an every-N-months
+ * bill when `referenceDate`'s month isn't one of its occurrence months.
  */
 export function getDueDateForMonth(bill: DueDateInput, referenceDate: Date): Date | null {
   const year = referenceDate.getFullYear();
 
   if (bill.frequency === "monthly") {
     const month = referenceDate.getMonth();
+    if (!isOccurrenceMonth(bill, year, month)) return null;
     const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
     const day = Math.min(bill.dueDay, lastDayOfMonth);
     return new Date(year, month, day);
@@ -100,15 +147,28 @@ export function getDueDateForMonth(bill: DueDateInput, referenceDate: Date): Dat
 }
 
 /**
- * Like `getDueDateForMonth`, but for a multi-year yearly bill whose
- * `referenceDate` year isn't an occurrence year, walks forward to the
- * bill's next actual occurrence instead of returning null. Used where a
+ * Like `getDueDateForMonth`, but when `referenceDate` isn't one of the
+ * bill's occurrence years (multi-year yearly) or months (every-N-months
+ * monthly), walks forward to the bill's next actual occurrence instead of
+ * returning null. Used where a
  * "what's the upcoming due date" fallback is needed (e.g. a brand-new
  * bill with no payments yet).
  */
 export function getNextOccurrenceDueDate(bill: DueDateInput, referenceDate: Date): Date | null {
   const direct = getDueDateForMonth(bill, referenceDate);
   if (direct) return direct;
+
+  if (bill.frequency === "monthly") {
+    const interval = monthInterval(bill);
+    const anchor = monthAnchor(bill);
+    if (interval <= 1 || anchor === null) return null;
+    const reference = absMonth(referenceDate.getFullYear(), referenceDate.getMonth());
+    const next = reference < anchor
+      ? anchor
+      : anchor + Math.ceil((reference - anchor) / interval) * interval;
+    return getDueDateForMonth(bill, new Date(Math.floor(next / 12), next % 12, 1));
+  }
+
   if (bill.frequency !== "yearly" || !bill.dueMonth) return null;
 
   const interval = bill.intervalYears ?? 1;
@@ -123,13 +183,19 @@ export function getNextOccurrenceDueDate(bill: DueDateInput, referenceDate: Date
 
 /**
  * Computes the next cycle's due date given the current cycle's due date,
- * the bill's frequency, and (for yearly) its interval-years. Used when
- * rolling a payment forward.
+ * the bill's frequency, and its interval (intervalYears for yearly,
+ * intervalMonths for monthly). Used when rolling a payment forward.
  */
-export function getNextCycleDueDate(currentDueDate: Date, frequency: "monthly" | "yearly", intervalYears?: number | null): Date {
+export function getNextCycleDueDate(
+  currentDueDate: Date,
+  frequency: "monthly" | "yearly",
+  intervalYears?: number | null,
+  intervalMonths?: number | null,
+): Date {
   if (frequency === "monthly") {
     const year = currentDueDate.getFullYear();
-    const month = currentDueDate.getMonth() + 1; // next month, 0-indexed carries into getDueDateForMonth
+    const step = intervalMonths && intervalMonths > 1 ? intervalMonths : 1;
+    const month = currentDueDate.getMonth() + step; // 0-indexed; overflow carries into the next year via new Date
     const nextMonthDate = new Date(year, month, 1);
     const lastDayOfNextMonth = new Date(nextMonthDate.getFullYear(), nextMonthDate.getMonth() + 1, 0).getDate();
     const day = Math.min(currentDueDate.getDate(), lastDayOfNextMonth);
@@ -140,4 +206,13 @@ export function getNextCycleDueDate(currentDueDate: Date, frequency: "monthly" |
   const lastDayOfMonth = new Date(nextYear, currentDueDate.getMonth() + 1, 0).getDate();
   const day = Math.min(currentDueDate.getDate(), lastDayOfMonth);
   return new Date(nextYear, currentDueDate.getMonth(), day);
+}
+
+/** Short human label for a bill's schedule: "Monthly", "Every 6 months", "Yearly", "Every 2 years". */
+export function describeFrequency(bill: Pick<DueDateInput, "frequency" | "intervalMonths" | "intervalYears">): string {
+  if (bill.frequency === "monthly") {
+    const n = monthInterval(bill);
+    return n > 1 ? `Every ${n} months` : "Monthly";
+  }
+  return bill.intervalYears && bill.intervalYears > 1 ? `Every ${bill.intervalYears} years` : "Yearly";
 }

@@ -6,7 +6,7 @@ import {
   type CategoryBudget, type PaySchedule, type InsertPaySchedule,
 } from "@shared/schema";
 import { eq, desc, inArray, and, ne, sql, notExists } from "drizzle-orm";
-import { getNextCycleDueDate, getDueDateForMonth, getNextOccurrenceDueDate } from "@shared/date-utils";
+import { getNextCycleDueDate, getNextOccurrenceDueDate } from "@shared/date-utils";
 
 // Arbitrary constant identifying the Auto Pay backfill in pg_advisory_xact_lock.
 const BACKFILL_LOCK_KEY = 5100;
@@ -96,7 +96,7 @@ export class DatabaseStorage implements IStorage {
 
     const amountChanged = updates.defaultAmount !== undefined;
     const scheduleChanged = updates.dueDay !== undefined || updates.dueMonth !== undefined || updates.frequency !== undefined
-      || updates.intervalYears !== undefined || updates.anchorYear !== undefined;
+      || updates.intervalYears !== undefined || updates.intervalMonths !== undefined || updates.anchorYear !== undefined;
 
     // A not-yet-paid payment is just a preview generated from the bill's
     // amount/schedule — nothing has actually happened for that cycle yet,
@@ -113,7 +113,9 @@ export class DatabaseStorage implements IStorage {
         const patch: { amount?: string; dueDate?: Date } = {};
         if (amountChanged) patch.amount = updated.defaultAmount;
         if (scheduleChanged) {
-          const correctedDueDate = getDueDateForMonth(updated, new Date(payment.dueDate));
+          // Falls forward to the next occurrence when the payment's month is
+          // no longer one (e.g. a monthly bill switched to every 6 months).
+          const correctedDueDate = getNextOccurrenceDueDate(updated, new Date(payment.dueDate));
           if (correctedDueDate) patch.dueDate = correctedDueDate;
         }
         if (Object.keys(patch).length > 0) {
@@ -205,7 +207,7 @@ export class DatabaseStorage implements IStorage {
     if (!bill) throw new Error("Bill not found");
 
     const currentDueDate = new Date(payment.dueDate);
-    const nextDueDate = getNextCycleDueDate(currentDueDate, bill.frequency, bill.intervalYears);
+    const nextDueDate = getNextCycleDueDate(currentDueDate, bill.frequency, bill.intervalYears, bill.intervalMonths);
 
     const [newPayment] = await executor.insert(payments).values({
       billId: payment.billId,
@@ -249,7 +251,7 @@ export class DatabaseStorage implements IStorage {
       // the expected next due date, and remove it — mirroring what
       // TEST_PLAN.md:55 documents as the expected Undo behavior.
       const currentDueDate = new Date(payment.dueDate);
-      const expectedNextDueDate = getNextCycleDueDate(currentDueDate, bill.frequency, bill.intervalYears);
+      const expectedNextDueDate = getNextCycleDueDate(currentDueDate, bill.frequency, bill.intervalYears, bill.intervalMonths);
 
       const candidateNextPayments = await tx.select().from(payments).where(
         and(

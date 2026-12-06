@@ -54,7 +54,19 @@ function getOldestUnpaid(payments: Payment[]): Payment | undefined {
 export function getBillCycleStatus(bill: Bill, payments: Payment[], today: Date): BillCycleStatus {
   const billPayments = payments.filter(p => p.billId === bill.id);
   const isCurrentCycle = (dueDate: Date) => {
-    if (bill.frequency === "monthly") return isSameMonth(dueDate, today) && isSameYear(dueDate, today);
+    if (bill.frequency === "monthly") {
+      const monthInterval = bill.intervalMonths ?? 1;
+      if (monthInterval <= 1 || !bill.dueMonth || !bill.anchorYear) {
+        return isSameMonth(dueDate, today) && isSameYear(dueDate, today);
+      }
+      // Every-N-months bill: "current cycle" is the occurrence month
+      // covering today (the most recent one <= today's month), since no new
+      // cycle starts until N months later.
+      const anchor = bill.anchorYear * 12 + (bill.dueMonth - 1);
+      const todayAbs = today.getFullYear() * 12 + today.getMonth();
+      const currentOccurrence = anchor + Math.floor((todayAbs - anchor) / monthInterval) * monthInterval;
+      return dueDate.getFullYear() * 12 + dueDate.getMonth() === currentOccurrence;
+    }
     const interval = bill.intervalYears ?? 1;
     if (interval <= 1) return isSameYear(dueDate, today);
     // Multi-year bill: "current cycle" is the occurrence year covering
