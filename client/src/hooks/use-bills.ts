@@ -85,11 +85,18 @@ export function useDeleteBill() {
     mutationFn: async (id: number) => {
       const url = buildUrl(api.bills.delete.path, { id });
       const res = await fetch(url, { method: api.bills.delete.method });
-      if (!res.ok) throw new Error("Failed to delete bill");
+      if (!res.ok) {
+        const text = await res.text().catch(() => "");
+        throw new Error(`${res.status} ${res.statusText}${text ? `: ${text.slice(0, 200)}` : ""}`);
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.bills.list.path] });
-      toast({ title: "Bill Deleted", description: "The bill has been removed." });
+      queryClient.invalidateQueries({ queryKey: [api.payments.list.path] });
+      toast({ title: "Bill Archived", description: "It's hidden from the dashboard; its payment history is kept." });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Couldn't archive bill", description: err.message, variant: "destructive" });
     },
   });
 }
