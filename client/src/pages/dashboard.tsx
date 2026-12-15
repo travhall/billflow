@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { clsx } from "clsx";
 import { type Bill } from "@shared/schema";
-import { startOfMonth, endOfMonth, parseISO, isBefore, startOfDay, format } from "date-fns";
+import { startOfMonth, endOfMonth, parseISO, isBefore, isSameMonth, startOfDay, format } from "date-fns";
 import { sumAmounts } from "@/lib/money";
 import { getBillCycleStatus, isDueSoon, formatRelativeDue } from "@/lib/bill-status";
 import { getDueDateForMonth, isEveryMonth } from "@shared/date-utils";
@@ -212,6 +212,11 @@ function BillTable({
                   <span className={clsx("ml-1.5 text-xs", item.status === "overdue" ? "text-rose-500" : "text-muted-foreground/70")}>
                     · {formatRelativeDue(displayDueDate, new Date())}
                   </span>
+                  {isEveryMonth(item.bill) && !isSameMonth(displayDueDate, new Date()) && (
+                    <div className="text-xs text-muted-foreground/70">
+                      Counts toward {format(displayDueDate, "MMMM")}'s budget
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell className="font-display font-bold text-foreground">
                   {formatCurrency(Number(item.nextCycle?.amount ?? item.amount))}
@@ -546,6 +551,8 @@ export default function Dashboard() {
           totalDue={processedData.totalDue}
           totalPaid={processedData.totalPaid}
           totalPending={processedData.totalPending}
+          monthLabel={format(new Date(), "MMMM yyyy")}
+          monthName={format(new Date(), "MMMM")}
           overdueCount={processedData.overdueCount}
         />
 

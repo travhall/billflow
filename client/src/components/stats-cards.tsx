@@ -7,9 +7,13 @@ interface StatsCardsProps {
   totalPaid: number;
   totalPending: number;
   overdueCount: number;
+  /** Month the totals cover, e.g. "December 2026" — so it's clear which budget they belong to. */
+  monthLabel: string;
+  /** Just the month name, e.g. "December". */
+  monthName: string;
 }
 
-export function StatsCards({ totalDue, totalPaid, totalPending, overdueCount }: StatsCardsProps) {
+export function StatsCards({ totalDue, totalPaid, totalPending, overdueCount, monthLabel, monthName }: StatsCardsProps) {
   const percentPaid = totalDue > 0 ? Math.round((totalPaid / totalDue) * 100) : 0;
 
   return (
@@ -19,7 +23,7 @@ export function StatsCards({ totalDue, totalPaid, totalPending, overdueCount }: 
         <CardContent className="p-8 relative">
           <div className="flex justify-between items-start mb-8">
             <div>
-              <p className="text-slate-400 text-sm font-medium uppercase tracking-wider mb-1">Total Monthly Budget</p>
+              <p className="text-slate-400 text-sm font-medium uppercase tracking-wider mb-1">{monthLabel} Budget</p>
               <h3 className="text-4xl md:text-5xl font-display font-bold text-white leading-tight">
                 {formatCurrency(totalDue)}
               </h3>
@@ -58,7 +62,7 @@ export function StatsCards({ totalDue, totalPaid, totalPending, overdueCount }: 
             )}
           </div>
           
-          <p className="text-muted-foreground text-sm font-medium uppercase tracking-wider mb-1">Remaining</p>
+          <p className="text-muted-foreground text-sm font-medium uppercase tracking-wider mb-1">Remaining in {monthName}</p>
           <h3 className="text-3xl font-display font-bold text-foreground mb-4">
             {formatCurrency(totalPending)}
           </h3>

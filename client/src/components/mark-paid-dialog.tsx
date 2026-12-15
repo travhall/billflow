@@ -11,6 +11,7 @@ import { queryClient } from "@/lib/queryClient";
 import { api } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
+import { toCalendarDateString } from "@/lib/calendar-date";
 
 interface MarkPaidState {
   isOpen: boolean;
@@ -65,7 +66,7 @@ export function MarkPaidDialog() {
       queryClient.setQueryData<Payment[]>([api.payments.list.path], (old) =>
         old?.map((p) =>
           p.id === paymentId
-            ? { ...p, status: "paid" as const, paidDate: new Date(paidDate).toISOString() as unknown as Date }
+            ? { ...p, status: "paid" as const, paidDate: toCalendarDateString(new Date(paidDate)) as unknown as Date }
             : p
         ) ?? []
       );

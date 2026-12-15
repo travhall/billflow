@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
 import { type InsertPayment, type Payment } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
+import { normalizePaymentDates } from "@/lib/calendar-date";
 
 export function usePayments() {
   return useQuery({
@@ -9,7 +10,7 @@ export function usePayments() {
     queryFn: async () => {
       const res = await fetch(api.payments.list.path);
       if (!res.ok) throw new Error("Failed to fetch payments");
-      return api.payments.list.responses[200].parse(await res.json());
+      return api.payments.list.responses[200].parse(await res.json()).map(normalizePaymentDates);
     },
   });
 }

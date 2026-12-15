@@ -1,4 +1,5 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import { normalizePaymentDates } from "@/lib/calendar-date";
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
@@ -38,7 +39,13 @@ export const getQueryFn: <T>(options: {
     }
 
     await throwIfResNotOk(res);
-    return await res.json();
+    const body = await res.json();
+    // The payments list shares a cache key with usePayments(), so whichever
+    // fetcher runs first fills the cache — both must pin dates to their day.
+    if (queryKey.join("/") === "/api/payments" && Array.isArray(body)) {
+      return body.map(normalizePaymentDates);
+    }
+    return body;
   };
 
 export const queryClient = new QueryClient({
