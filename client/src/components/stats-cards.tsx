@@ -11,9 +11,11 @@ interface StatsCardsProps {
   monthLabel: string;
   /** Just the month name, e.g. "December". */
   monthName: string;
+  /** Upcoming-month preview: swaps the "on track" badge for a neutral projected one. */
+  isProjection?: boolean;
 }
 
-export function StatsCards({ totalDue, totalPaid, totalPending, overdueCount, monthLabel, monthName }: StatsCardsProps) {
+export function StatsCards({ totalDue, totalPaid, totalPending, overdueCount, monthLabel, monthName, isProjection = false }: StatsCardsProps) {
   const percentPaid = totalDue > 0 ? Math.round((totalPaid / totalDue) * 100) : 0;
 
   return (
@@ -67,10 +69,17 @@ export function StatsCards({ totalDue, totalPaid, totalPending, overdueCount, mo
             {formatCurrency(totalPending)}
           </h3>
           
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-500 text-xs font-bold">
-            <TrendingUp className="w-3 h-3" />
-            ON TRACK THIS MONTH
-          </div>
+          {isProjection ? (
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-muted text-muted-foreground text-xs font-bold">
+              <Clock className="w-3 h-3" />
+              PROJECTED — NOT YET DUE
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-500 text-xs font-bold">
+              <TrendingUp className="w-3 h-3" />
+              ON TRACK THIS MONTH
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

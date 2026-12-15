@@ -13,11 +13,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { clsx } from "clsx";
 import { type Bill } from "@shared/schema";
-import { startOfMonth, endOfMonth, parseISO, isBefore, isSameMonth, startOfDay, format } from "date-fns";
+import { startOfMonth, endOfMonth, parseISO, isBefore, isSameMonth, isSameYear, startOfDay, addMonths, format } from "date-fns";
 import { sumAmounts } from "@/lib/money";
 import { getBillCycleStatus, isDueSoon, formatRelativeDue } from "@/lib/bill-status";
+import { getBillsForMonth } from "@/lib/month-budget";
 import { getDueDateForMonth, isEveryMonth } from "@shared/date-utils";
-import { useMemo, useEffect } from "react";
+import { useMemo, useEffect, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import {
   Table,
@@ -27,7 +28,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Archive, Edit2, Undo2, AlertTriangle, X, CreditCard, FlaskConical, Bell, ChevronDown, Search } from "lucide-react";
+import { Archive, Edit2, Undo2, AlertTriangle, X, CreditCard, FlaskConical, Bell, ChevronDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { sendTestNotification, getNotificationPermission, requestNotificationPermission } from "@/lib/notifications";
 import { useDeleteBill } from "@/hooks/use-bills";
 import { useRevertPayment } from "@/hooks/use-payments";
@@ -51,7 +52,12 @@ type BillStatusItem = {
   paymentId: number | undefined;
   nextCycle?: { dueDate: Date; amount: string; paymentId: number };
   paidAhead?: { dueDate: Date; paymentId: number }[];
+  /** Future-month preview row with no payment record yet. */
+  projected?: boolean;
 };
+
+/** How many months ahead the budget view can be paged. */
+const MAX_MONTHS_AHEAD = 12;
 
 function SortIcon({ column, sortConfig }: { column: string; sortConfig: SortConfig }) {
   if (sortConfig?.key !== column) return <ArrowUpDown className="ml-2 h-4 w-4 opacity-50" />;
@@ -83,6 +89,10 @@ interface BillTableProps {
   onMarkPaid: (bill: Bill, dueDate: Date, paymentId?: number) => void;
   onRevertPayment: (paymentId: number) => void;
   revertPending: boolean;
+  /** Rendered beside the title, e.g. month navigation. */
+  headerExtra?: ReactNode;
+  /** Future-month preview: no payment actions, no "counts toward" hints. */
+  readOnly?: boolean;
 }
 
 // Hoisted to module scope (not defined inside Dashboard) so it keeps a
@@ -100,11 +110,14 @@ function BillTable({
   onMarkPaid,
   onRevertPayment,
   revertPending,
+  headerExtra,
+  readOnly = false,
 }: BillTableProps) {
   return (
     <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-sm overflow-hidden mb-8 transition-colors">
       <div className="px-6 py-4 border-b border-border flex justify-between items-center bg-muted/30">
         <h2 className="text-lg font-display font-bold">{title}</h2>
+        {headerExtra}
       </div>
       <Table>
         <TableHeader>
@@ -212,7 +225,7 @@ function BillTable({
                   <span className={clsx("ml-1.5 text-xs", item.status === "overdue" ? "text-rose-500" : "text-muted-foreground/70")}>
                     · {formatRelativeDue(displayDueDate, new Date())}
                   </span>
-                  {isEveryMonth(item.bill) && !isSameMonth(displayDueDate, new Date()) && (
+                  {!readOnly && isEveryMonth(item.bill) && !isSameMonth(displayDueDate, new Date()) && (
                     <div className="text-xs text-muted-foreground/70">
                       Counts toward {format(displayDueDate, "MMMM")}'s budget
                     </div>
@@ -270,7 +283,7 @@ function BillTable({
                       }
                     />
 
-                    {item.status === "paid" && item.paymentId && (
+                    {!readOnly && item.status === "paid" && item.paymentId && (
                       <div className="flex gap-2">
                         <Button
                           variant="ghost"
@@ -285,7 +298,7 @@ function BillTable({
                       </div>
                     )}
 
-                    {item.status !== "paid" && (
+                    {!readOnly && item.status !== "paid" && (
                       <Button
                         size="sm"
                         onClick={() => onMarkPaid(item.bill, item.dueDate, item.paymentId)}
@@ -331,6 +344,9 @@ export default function Dashboard() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "paid" | "pending" | "overdue">("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  // 0 = this month; >0 previews an upcoming month's budget (no paging into the past — History covers that).
+  const [monthOffset, setMonthOffset] = useState(0);
+  const viewMonth = useMemo(() => addMonths(startOfMonth(new Date()), monthOffset), [monthOffset]);
   const searchRef = useRef<HTMLInputElement>(null);
   const { openDialog: openAddBill } = useCreateBillStore();
 
@@ -404,18 +420,24 @@ export default function Dashboard() {
     // Everything not due every month: yearly and every-N-months bills.
     const annualBillStatuses = allBillStatuses.filter(item => !isEveryMonth(item.bill));
 
-    const totalDue = sumAmounts(monthlyBillStatuses.map(item => item.bill.defaultAmount));
+    // Current month: the cycle-status view above. Upcoming month: every bill
+    // that falls due then, from its payment row if one exists else its schedule.
+    const isFuture = monthOffset > 0;
+    const monthItems: BillStatusItem[] = isFuture
+      ? getBillsForMonth(bills, payments, viewMonth)
+      : monthlyBillStatuses;
+    const totalDue = sumAmounts(monthItems.map(item => (isFuture ? item.amount : item.bill.defaultAmount)));
     const totalPaid = sumAmounts(
-      monthlyBillStatuses.filter(item => item.status === "paid").map(item => item.amount)
+      monthItems.filter(item => item.status === "paid").map(item => item.amount)
     );
     const totalPending = sumAmounts(
-      monthlyBillStatuses.filter(item => item.status !== "paid").map(item => item.bill.defaultAmount)
+      monthItems.filter(item => item.status !== "paid").map(item => (isFuture ? item.amount : item.bill.defaultAmount))
     );
     const overdueCount = monthlyBillStatuses.filter(item => item.status === "overdue").length;
 
     // Default sorts then apply user sort
     const statusPriority: Record<BillStatusItem["status"], number> = { overdue: 0, pending: 1, paid: 2 };
-    monthlyBillStatuses.sort((a, b) => {
+    monthItems.sort((a, b) => {
       const priorityDiff = statusPriority[a.status] - statusPriority[b.status];
       if (priorityDiff !== 0) return priorityDiff;
       return (a.nextCycle?.dueDate ?? a.dueDate).getTime() - (b.nextCycle?.dueDate ?? b.dueDate).getTime();
@@ -429,15 +451,15 @@ export default function Dashboard() {
     const overdueBills = allBillStatuses.filter(item => item.status === "overdue");
 
     return {
-      monthlyBillStatuses: sortData(monthlyBillStatuses) as BillStatusItem[],
-      annualBillStatuses: sortData(annualBillStatuses) as BillStatusItem[],
+      monthlyBillStatuses: sortData(monthItems) as BillStatusItem[],
+      annualBillStatuses: isFuture ? [] : (sortData(annualBillStatuses) as BillStatusItem[]),
       totalDue,
       totalPaid,
       totalPending,
       overdueCount,
       overdueBills,
     };
-  }, [bills, payments, sortConfig]);
+  }, [bills, payments, sortConfig, monthOffset, viewMonth]);
 
   // Re-show banner whenever a new bill becomes overdue
   useEffect(() => {
@@ -474,6 +496,45 @@ export default function Dashboard() {
 
   const filteredMonthly = applyFilters(processedData.monthlyBillStatuses);
   const filteredAnnual = applyFilters(processedData.annualBillStatuses);
+  // Pinned to the table header's right edge: the "Current month" link grows
+  // leftward, so the arrows stay put as the title and link change.
+  const monthNav = (
+    <div className="flex items-center gap-1">
+      {monthOffset > 0 && (
+        <button
+          onClick={() => setMonthOffset(0)}
+          className="mr-2 text-xs text-primary hover:underline"
+          data-testid="button-current-month"
+        >
+          Current month
+        </button>
+      )}
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Previous month"
+        data-testid="button-prev-month"
+        disabled={monthOffset === 0}
+        onClick={() => setMonthOffset(o => Math.max(0, o - 1))}
+        className="h-8 w-8 no-default-hover-elevate"
+      >
+        <ChevronLeft className="h-4 w-4" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Next month"
+        data-testid="button-next-month"
+        disabled={monthOffset >= MAX_MONTHS_AHEAD}
+        onClick={() => setMonthOffset(o => Math.min(MAX_MONTHS_AHEAD, o + 1))}
+        className="h-8 w-8 no-default-hover-elevate"
+      >
+        <ChevronRight className="h-4 w-4" />
+      </Button>
+    </div>
+  );
+  const monthTitle = `${format(viewMonth, isSameYear(viewMonth, new Date()) ? "MMMM" : "MMMM yyyy")} Bills`;
+
   const hasActiveFilters = searchQuery || statusFilter !== "all" || categoryFilter !== "all";
 
   return (
@@ -486,7 +547,7 @@ export default function Dashboard() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-display font-bold text-foreground">Dashboard</h1>
-            <p className="text-muted-foreground">Overview of your bills for {format(new Date(), 'MMMM yyyy')}</p>
+            <p className="text-muted-foreground">Overview of your bills for {format(viewMonth, 'MMMM yyyy')}</p>
           </div>
           <div className="flex items-center gap-2">
             <ImportBillsDialog />
@@ -551,9 +612,10 @@ export default function Dashboard() {
           totalDue={processedData.totalDue}
           totalPaid={processedData.totalPaid}
           totalPending={processedData.totalPending}
-          monthLabel={format(new Date(), "MMMM yyyy")}
-          monthName={format(new Date(), "MMMM")}
-          overdueCount={processedData.overdueCount}
+          monthLabel={format(viewMonth, "MMMM yyyy")}
+          monthName={format(viewMonth, "MMMM")}
+          isProjection={monthOffset > 0}
+          overdueCount={monthOffset > 0 ? 0 : processedData.overdueCount}
         />
 
         {/* Search & Filter Bar */}
@@ -590,7 +652,7 @@ export default function Dashboard() {
                     : "bg-card text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
                 }`}
               >
-                {s === "all" ? "All" : s === "pending" ? "Unpaid" : s === "paid" ? "Paid this month" : "Overdue"}
+                {s === "all" ? "All" : s === "pending" ? "Unpaid" : s === "paid" ? (monthOffset === 0 ? "Paid this month" : "Paid") : "Overdue"}
               </button>
             ))}
           </div>
@@ -645,7 +707,9 @@ export default function Dashboard() {
           <div className="space-y-8">
             <BillTable
               items={filteredMonthly}
-              title="Upcoming Monthly Bills"
+              title={monthTitle}
+              headerExtra={monthNav}
+              readOnly={monthOffset > 0}
               sortConfig={sortConfig}
               onSort={handleSort}
               onShowHistory={setHistoryBill}
@@ -654,7 +718,7 @@ export default function Dashboard() {
               onRevertPayment={(id) => revertMutation.mutate(id)}
               revertPending={revertMutation.isPending}
             />
-            <BillTable
+            {monthOffset === 0 && <BillTable
               items={filteredAnnual}
               title="Annual & Periodic Bills"
               sortConfig={sortConfig}
@@ -664,7 +728,7 @@ export default function Dashboard() {
               onMarkPaid={openDialog}
               onRevertPayment={(id) => revertMutation.mutate(id)}
               revertPending={revertMutation.isPending}
-            />
+            />}
           </div>
         )}
       </motion.div>
