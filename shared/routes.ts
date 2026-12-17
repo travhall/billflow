@@ -49,6 +49,35 @@ export const api = {
         404: errorSchemas.notFound,
       },
     },
+    // Record the bill's last payment and end the bill (archived, endedAt set).
+    finalPayment: {
+      method: 'POST' as const,
+      path: '/api/bills/:id/final-payment',
+      input: z.object({
+        paymentId: z.number().int().optional(),
+        amount: z.string().min(1),
+        paidDate: z.coerce.date(),
+        dueDate: z.coerce.date(),
+        confirmationNumber: z.string().optional(),
+      }),
+      responses: {
+        200: z.object({
+          paid: z.custom<typeof payments.$inferSelect>(),
+          bill: z.custom<typeof bills.$inferSelect>(),
+        }),
+        400: errorSchemas.validation,
+        404: errorSchemas.notFound,
+      },
+    },
+    // Undo an ended bill: un-archive it and queue its next cycle.
+    reopen: {
+      method: 'POST' as const,
+      path: '/api/bills/:id/reopen',
+      responses: {
+        200: z.custom<typeof bills.$inferSelect>(),
+        404: errorSchemas.notFound,
+      },
+    },
   },
   payments: {
     list: {

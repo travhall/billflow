@@ -46,6 +46,7 @@ authentication by design — runs locally on the owner's machine.
 ## Data model
 
 - `bills`: recurring payment definitions (name, category, amount, frequency, due day/month, auto-pay, reminder settings). `archived` (boolean) soft-deletes a bill — "Delete" in the UI archives rather than destroys, preserving its payment history for History/Analytics. Archiving also removes that bill's not-yet-paid payment, if any.
+  `endedAt` (nullable timestamp) marks a bill *ended* rather than deleted: "This is the final payment" in the Mark as Paid dialog (`recordFinalPayment`, `POST /api/bills/:id/final-payment`) marks the payment paid, queues no next cycle, drops other unpaid rows, and sets `archived = true` + `endedAt` = paid date in one transaction. Ended bills get an "Ended" badge in History and an "Ended Bills" section in Analytics, where `reopenBill` (`POST /api/bills/:id/reopen`) can undo it. Deleted bills (archived, no `endedAt`) can't be reopened.
 - `payments`: individual payment records per billing cycle, linked to a bill. When a payment is marked paid, the next cycle's payment is created automatically (`resetPayment` in `server/storage.ts`) — a bill's current-cycle paid record and its next unpaid one typically coexist.
   `createBill` queues the bill's first pending payment, so a bill always has a payment row; `processAutoPay` also backfills one for any Auto Pay bill that has none (older bills) before its overdue sweep.
 - `categoryBudgets`: optional monthly spending limit per category.

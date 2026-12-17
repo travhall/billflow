@@ -56,6 +56,10 @@ export const bills = pgTable("bills", {
   anchorYear: integer("anchor_year"), // first occurrence year: required when intervalYears > 1 (yearly) or intervalMonths > 1 (monthly)
   isAutoPay: boolean("is_auto_pay").default(false).notNull(),
   archived: boolean("archived").default(false).notNull(),
+  // Set when the bill was ended by recording its final payment (e.g. a loan
+  // paid off), as opposed to deleted. Ended bills are always archived too;
+  // archived with no endedAt means the bill was deleted.
+  endedAt: timestamp("ended_at"),
   reminderDays: integer("reminder_days"), // days before due date to send notification; null = no reminder
 });
 
@@ -87,7 +91,7 @@ export const insertBillSchema = createInsertSchema(bills, {
   intervalYears: z.coerce.number().int().min(1).nullish(),
   intervalMonths: z.coerce.number().int().min(1).nullish(),
   anchorYear: z.coerce.number().int().min(1900).nullish(),
-}).omit({ id: true });
+}).omit({ id: true, endedAt: true }); // endedAt is only set/cleared by endBill/reopenBill
 export const insertPaymentSchema = createInsertSchema(payments, {
   dueDate: z.coerce.date(),
   paidDate: z.coerce.date(),

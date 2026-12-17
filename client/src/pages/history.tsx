@@ -16,6 +16,7 @@ import { motion } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { clsx } from "clsx";
 import { formatCurrency } from "@/lib/utils";
+import { parseCalendarDate } from "@/lib/calendar-date";
 import { Download } from "lucide-react";
 import type { Payment, Bill } from "@shared/schema";
 
@@ -130,7 +131,11 @@ export default function History() {
                       <TableCell className="font-medium text-foreground">
                         <span className="flex items-center gap-2">
                           {bill?.name || "Unknown Bill"}
-                          {bill?.archived && (
+                          {bill?.endedAt ? (
+                            <Badge variant="outline" className="font-normal text-xs text-emerald-600 border-emerald-500/30">
+                              Ended {format(parseCalendarDate(bill.endedAt), "MMM yyyy")}
+                            </Badge>
+                          ) : bill?.archived && (
                             <Badge variant="outline" className="font-normal text-xs text-muted-foreground">
                               Archived
                             </Badge>

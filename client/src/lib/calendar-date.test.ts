@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseISO } from "date-fns";
-import { normalizePaymentDates, toCalendarDateString } from "./calendar-date";
+import { normalizePaymentDates, parseCalendarDate, toCalendarDateString } from "./calendar-date";
 import { getBillCycleStatus } from "./bill-status";
 import type { Bill, Payment } from "@shared/schema";
 
@@ -20,6 +20,18 @@ describe("toCalendarDateString", () => {
 
   it("passes unparseable values through untouched", () => {
     expect(toCalendarDateString("nope")).toBe("nope");
+  });
+});
+
+describe("parseCalendarDate", () => {
+  it("returns local midnight of the stored day for a UTC-midnight endedAt", () => {
+    expect(parseCalendarDate("2026-12-17T00:00:00.000Z").getTime()).toBe(new Date(2026, 11, 17).getTime());
+  });
+
+  it("does not slip into the previous month for a bill ended on the 1st", () => {
+    const d = parseCalendarDate("2026-12-01T00:00:00.000Z");
+    expect(d.getMonth()).toBe(11);
+    expect(d.getDate()).toBe(1);
   });
 });
 

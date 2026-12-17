@@ -5,13 +5,23 @@ import {
   type UpdateBillRequest, type UpdatePaymentRequest,
   type CategoryBudget, type PaySchedule, type InsertPaySchedule,
 } from "@shared/schema";
-import { eq, desc, inArray, and, ne, sql, notExists } from "drizzle-orm";
+import { eq, desc, inArray, and, ne, sql, notExists, isNotNull } from "drizzle-orm";
 import { getNextCycleDueDate, getNextOccurrenceDueDate } from "@shared/date-utils";
 
 // Arbitrary constant identifying the Auto Pay backfill in pg_advisory_xact_lock.
 const BACKFILL_LOCK_KEY = 5100;
 
 type Executor = Parameters<Parameters<typeof db.transaction>[0]>[0] | typeof db;
+
+export type FinalPaymentInput = {
+  /** The bill's existing unpaid payment to mark paid; omitted to record a new one. */
+  paymentId?: number;
+  amount: string;
+  paidDate: Date;
+  /** Due date for a newly recorded payment (ignored when paymentId is given). */
+  dueDate: Date;
+  confirmationNumber?: string;
+};
 
 export interface IStorage {
   getBills(): Promise<Bill[]>;
@@ -29,6 +39,8 @@ export interface IStorage {
   resetPayment(id: number): Promise<Payment>;
   revertPayment(id: number): Promise<Payment>;
   markPaidAndReset(id: number, updates: { amount: string; paidDate: Date; confirmationNumber?: string }): Promise<{ paid: Payment; next: Payment }>;
+  recordFinalPayment(billId: number, input: FinalPaymentInput): Promise<{ paid: Payment; bill: Bill }>;
+  reopenBill(billId: number): Promise<Bill>;
 
   getBudgets(): Promise<CategoryBudget[]>;
   upsertBudget(category: string, monthlyLimit: string): Promise<CategoryBudget>;
@@ -229,6 +241,75 @@ export class DatabaseStorage implements IStorage {
 
       const next = await this.resetPayment(id, tx);
       return { paid, next };
+    });
+  }
+
+  // Records a bill's last payment and ends the bill (e.g. a loan paid off):
+  // the payment is marked paid, no next cycle is queued, any other unpaid
+  // payment is dropped, and the bill is archived with endedAt set so it
+  // leaves the active views but reads as "ended" rather than "deleted".
+  async recordFinalPayment(billId: number, input: FinalPaymentInput): Promise<{ paid: Payment; bill: Bill }> {
+    return await db.transaction(async (tx) => {
+      const [existing] = await tx.select().from(bills).where(eq(bills.id, billId));
+      if (!existing) throw new Error("Bill not found");
+
+      const paidFields = {
+        amount: input.amount,
+        paidDate: input.paidDate,
+        status: "paid" as const,
+        confirmationNumber: input.confirmationNumber || null,
+      };
+
+      let paid: Payment | undefined;
+      if (input.paymentId !== undefined) {
+        [paid] = await tx.update(payments)
+          .set(paidFields)
+          .where(and(eq(payments.id, input.paymentId), eq(payments.billId, billId)))
+          .returning();
+        if (!paid) throw new Error("Payment not found");
+      } else {
+        [paid] = await tx.insert(payments)
+          .values({ billId, dueDate: input.dueDate, notes: "", ...paidFields })
+          .returning();
+      }
+
+      await tx.delete(payments).where(and(
+        eq(payments.billId, billId),
+        ne(payments.status, "paid"),
+        ne(payments.id, paid.id),
+      ));
+
+      const [bill] = await tx.update(bills)
+        .set({ archived: true, endedAt: input.paidDate })
+        .where(eq(bills.id, billId))
+        .returning();
+
+      return { paid, bill };
+    });
+  }
+
+  // Undoes an ended bill (e.g. the final payment was recorded by mistake):
+  // un-archives it and queues the cycle after its latest paid payment, the
+  // same row "Reset for next cycle" would have created. Only ended bills
+  // can be reopened; deleted (archived, never ended) bills cannot.
+  async reopenBill(billId: number): Promise<Bill> {
+    return await db.transaction(async (tx) => {
+      const [bill] = await tx.update(bills)
+        .set({ archived: false, endedAt: null })
+        .where(and(eq(bills.id, billId), isNotNull(bills.endedAt)))
+        .returning();
+      if (!bill) throw new Error("Bill not found");
+
+      const [latestPaid] = await tx.select().from(payments)
+        .where(and(eq(payments.billId, billId), eq(payments.status, "paid")))
+        .orderBy(desc(payments.dueDate))
+        .limit(1);
+      if (latestPaid) {
+        await this.resetPayment(latestPaid.id, tx);
+      } else {
+        await this.queueFirstPayment(bill, tx);
+      }
+      return bill;
     });
   }
 

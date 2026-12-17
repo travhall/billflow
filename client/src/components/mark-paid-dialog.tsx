@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useState, useEffect } from "react";
 import { createPaymentRequest, updatePaymentRequest, markPaidAndResetRequest, resetPaymentRequest } from "@/hooks/use-payments";
+import { recordFinalPaymentRequest } from "@/hooks/use-bills";
 import { queryClient } from "@/lib/queryClient";
 import { api } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
@@ -39,6 +40,7 @@ export function MarkPaidDialog() {
   const [paidDate, setPaidDate] = useState("");
   const [confirmationNumber, setConfirmationNumber] = useState("");
   const [resetCycle, setResetCycle] = useState(true);
+  const [isFinal, setIsFinal] = useState(false);
   const [isPending, setIsPending] = useState(false);
 
   useEffect(() => {
@@ -47,6 +49,7 @@ export function MarkPaidDialog() {
       setPaidDate(new Date().toISOString().split('T')[0]);
       setConfirmationNumber("");
       setResetCycle(true);
+      setIsFinal(false);
     }
   }, [isOpen, bill]);
 
@@ -73,6 +76,26 @@ export function MarkPaidDialog() {
     }
 
     try {
+      if (isFinal) {
+        // One atomic request: marks (or records) the payment paid and ends
+        // the bill, with no next cycle queued.
+        await recordFinalPaymentRequest(bill.id, {
+          paymentId,
+          amount,
+          paidDate: new Date(paidDate),
+          dueDate,
+          confirmationNumber: confirmationNumber || undefined,
+        });
+        queryClient.invalidateQueries({ queryKey: [api.payments.list.path] });
+        queryClient.invalidateQueries({ queryKey: [api.bills.list.path] });
+        toast({
+          title: "Final Payment Recorded",
+          description: `${bill.name} has ended. Its payment history stays in History and Analytics.`,
+        });
+        closeDialog();
+        return;
+      }
+
       let savedPaymentId: number;
 
       if (!paymentId) {
@@ -180,10 +203,11 @@ export function MarkPaidDialog() {
             />
           </div>
 
-          <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3">
+          <div className={`flex items-center gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3 ${isFinal ? "opacity-50" : ""}`}>
             <Checkbox
               id="reset-cycle"
-              checked={resetCycle}
+              checked={resetCycle && !isFinal}
+              disabled={isFinal}
               onCheckedChange={(v) => setResetCycle(!!v)}
             />
             <div>
@@ -198,6 +222,23 @@ export function MarkPaidDialog() {
             </div>
           </div>
 
+          <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3">
+            <Checkbox
+              id="final-payment"
+              checked={isFinal}
+              onCheckedChange={(v) => setIsFinal(!!v)}
+              data-testid="checkbox-final-payment"
+            />
+            <div>
+              <label htmlFor="final-payment" className="text-sm font-medium text-foreground cursor-pointer">
+                This is the final payment
+              </label>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                End this bill. It leaves your active bills; its history is kept.
+              </p>
+            </div>
+          </div>
+
           <div className="pt-1 flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={closeDialog} className="rounded-xl">Cancel</Button>
             <Button
@@ -205,7 +246,7 @@ export function MarkPaidDialog() {
               className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-lg shadow-emerald-600/20"
               disabled={isPending}
             >
-              {isPending ? "Saving..." : "Confirm Payment"}
+              {isPending ? "Saving..." : isFinal ? "Confirm Final Payment" : "Confirm Payment"}
             </Button>
           </div>
         </form>

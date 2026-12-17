@@ -232,3 +232,87 @@ describe("bills with no payment rows yet", () => {
     expect(await allPayments(archived.id)).toHaveLength(0);
   });
 });
+
+describe("recordFinalPayment", () => {
+  it("marks the pending payment paid, queues nothing next, and ends the bill", async () => {
+    const bill = await createBill();
+    const sep = await createPayment(bill.id, SEP);
+    const paidDate = new Date(2026, 8, 2);
+
+    const result = await storage.recordFinalPayment(bill.id, {
+      paymentId: sep.id, amount: "80.00", paidDate, dueDate: SEP, confirmationNumber: "ABC",
+    });
+
+    expect(result.paid.status).toBe("paid");
+    expect(result.paid.amount).toBe("80.00");
+    expect(result.paid.confirmationNumber).toBe("ABC");
+    expect(result.bill.archived).toBe(true);
+    expect(new Date(result.bill.endedAt!).getTime()).toBe(paidDate.getTime());
+    expect(summarize(await allPayments(bill.id))).toEqual([[9, "paid"]]);
+  });
+
+  it("drops a next-cycle payment that was already queued (paid ahead)", async () => {
+    const bill = await createBill();
+    await createPayment(bill.id, SEP, "paid");
+    const oct = await createPayment(bill.id, OCT);
+    await createPayment(bill.id, new Date(2026, 10, 1)); // stray extra unpaid row
+
+    await storage.recordFinalPayment(bill.id, { paymentId: oct.id, amount: "100.00", paidDate: OCT, dueDate: OCT });
+
+    expect(summarize(await allPayments(bill.id))).toEqual([[9, "paid"], [10, "paid"]]);
+  });
+
+  it("records a new paid payment when no paymentId is given", async () => {
+    const bill = await createBill();
+
+    const { paid } = await storage.recordFinalPayment(bill.id, { amount: "100.00", paidDate: SEP, dueDate: SEP });
+
+    expect(paid.billId).toBe(bill.id);
+    expect(summarize(await allPayments(bill.id))).toEqual([[9, "paid"]]);
+  });
+
+  it("refuses a payment that belongs to another bill and changes nothing", async () => {
+    const bill = await createBill();
+    const other = await createBill({ name: "Other" });
+    const otherSep = await createPayment(other.id, SEP);
+
+    await expect(storage.recordFinalPayment(bill.id, {
+      paymentId: otherSep.id, amount: "100.00", paidDate: SEP, dueDate: SEP,
+    })).rejects.toThrow("Payment not found");
+
+    expect((await storage.getBill(bill.id))!.archived).toBe(false);
+    expect(summarize(await allPayments(other.id))).toEqual([[9, "pending"]]);
+  });
+
+  it("keeps an ended Auto Pay bill out of the Auto Pay backfill", async () => {
+    const bill = await createBill({ isAutoPay: true });
+    const sep = await createPayment(bill.id, SEP);
+    await storage.recordFinalPayment(bill.id, { paymentId: sep.id, amount: "100.00", paidDate: SEP, dueDate: SEP });
+
+    await storage.processAutoPay();
+
+    expect(summarize(await allPayments(bill.id))).toEqual([[9, "paid"]]);
+  });
+});
+
+describe("reopenBill", () => {
+  it("un-ends the bill and queues the cycle after its final payment", async () => {
+    const bill = await createBill();
+    const sep = await createPayment(bill.id, SEP);
+    await storage.recordFinalPayment(bill.id, { paymentId: sep.id, amount: "100.00", paidDate: SEP, dueDate: SEP });
+
+    const reopened = await storage.reopenBill(bill.id);
+
+    expect(reopened.archived).toBe(false);
+    expect(reopened.endedAt).toBeNull();
+    expect(summarize(await allPayments(bill.id))).toEqual([[9, "paid"], [10, "pending"]]);
+  });
+
+  it("refuses to reopen a deleted (archived, never ended) bill", async () => {
+    const bill = await createBill();
+    await storage.deleteBill(bill.id);
+
+    await expect(storage.reopenBill(bill.id)).rejects.toThrow("Bill not found");
+    expect((await storage.getBill(bill.id))!.archived).toBe(true);
+  });
+});

@@ -73,6 +73,34 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  app.post(api.bills.finalPayment.path, async (req, res) => {
+    try {
+      const input = api.bills.finalPayment.input.parse(req.body);
+      const result = await storage.recordFinalPayment(Number(req.params.id), input);
+      res.json(result);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.issues[0].message, field: err.issues[0].path.join('.') });
+      }
+      if (err instanceof Error && (err.message === "Bill not found" || err.message === "Payment not found")) {
+        return res.status(404).json({ message: err.message });
+      }
+      throw err;
+    }
+  });
+
+  app.post(api.bills.reopen.path, async (req, res) => {
+    try {
+      const bill = await storage.reopenBill(Number(req.params.id));
+      res.json(bill);
+    } catch (err) {
+      if (err instanceof Error && err.message === "Bill not found") {
+        return res.status(404).json({ message: "Bill not found or not ended" });
+      }
+      throw err;
+    }
+  });
+
   // Payments
   app.get(api.payments.list.path, async (req, res) => {
     await storage.processAutoPay();

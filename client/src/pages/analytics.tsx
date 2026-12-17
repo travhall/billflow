@@ -1,6 +1,7 @@
 import { Layout } from "@/components/layout";
 import { usePayments } from "@/hooks/use-payments";
-import { useBills } from "@/hooks/use-bills";
+import { useBills, useReopenBill } from "@/hooks/use-bills";
+import { Button } from "@/components/ui/button";
 import { useBudgets, useUpsertBudget, useDeleteBudget } from "@/hooks/use-budgets";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,10 +22,11 @@ import {
   Legend,
 } from "recharts";
 import { format, parseISO, subMonths, startOfMonth, endOfMonth, isWithinInterval } from "date-fns";
-import { TrendingUp, DollarSign, Calendar, Award, Pencil, Plus, X, Check, Trash2 } from "lucide-react";
+import { TrendingUp, DollarSign, Calendar, Award, Pencil, Plus, X, Check, Trash2, Flag, RotateCcw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { clsx } from "clsx";
 import { getCategoryColor } from "@/lib/category-colors";
+import { parseCalendarDate } from "@/lib/calendar-date";
 
 interface CustomTooltipProps {
   active?: boolean;
@@ -58,6 +60,7 @@ export default function Analytics() {
   const { data: budgets, isLoading: budgetsLoading } = useBudgets();
   const upsertBudget = useUpsertBudget();
   const deleteBudget = useDeleteBudget();
+  const reopenBill = useReopenBill();
 
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
@@ -141,10 +144,29 @@ export default function Analytics() {
       Array.from(thisMonthAmounts.entries()).map(([cat, amounts]) => [cat, sumAmounts(amounts)])
     );
 
-    return { paidPayments, billMap, budgetMap, monthlyData, categoryData, totalSpent, totalThisYear, thisYear, avgMonthly, billTotals, topBillName, topBillAmount, thisMonthByCategory };
+    // ── Ended bills: lifetime summary per bill, most recently ended first ───
+    const endedBills = (bills ?? [])
+      .filter(b => b.endedAt)
+      .map(bill => {
+        const billPayments = paidPayments.filter(p => p.billId === bill.id);
+        const firstPaid = billPayments.reduce<Date | null>((min, p) => {
+          const d = parseISO(p.paidDate as unknown as string);
+          return !min || d < min ? d : min;
+        }, null);
+        return {
+          bill,
+          endedAt: parseCalendarDate(bill.endedAt),
+          firstPaid,
+          count: billPayments.length,
+          total: billTotals.get(bill.id) ?? 0,
+        };
+      })
+      .sort((a, b) => b.endedAt.getTime() - a.endedAt.getTime());
+
+    return { paidPayments, billMap, budgetMap, monthlyData, categoryData, totalSpent, totalThisYear, thisYear, avgMonthly, billTotals, topBillName, topBillAmount, thisMonthByCategory, endedBills };
   }, [payments, bills, budgets]);
 
-  const { paidPayments, billMap, budgetMap, monthlyData, categoryData, totalSpent, totalThisYear, thisYear, avgMonthly, billTotals, topBillName, topBillAmount, thisMonthByCategory } = derived;
+  const { paidPayments, billMap, budgetMap, monthlyData, categoryData, totalSpent, totalThisYear, thisYear, avgMonthly, billTotals, topBillName, topBillAmount, thisMonthByCategory, endedBills } = derived;
 
   if (isLoading) {
     return (
@@ -424,7 +446,10 @@ export default function Analytics() {
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex justify-between items-center mb-1">
-                              <span className="text-sm font-medium text-foreground truncate">{bill?.name ?? "Unknown"}</span>
+                              <span className="text-sm font-medium text-foreground truncate">
+                                {bill?.name ?? "Unknown"}
+                                {bill?.endedAt && <span className="ml-2 text-xs font-normal text-muted-foreground">Ended</span>}
+                              </span>
                               <span className="text-sm font-display font-bold text-foreground ml-2 shrink-0">{formatCurrency(total)}</span>
                             </div>
                             <div className="h-1.5 bg-muted rounded-full overflow-hidden">
@@ -437,6 +462,52 @@ export default function Analytics() {
                         </div>
                       );
                     })}
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+
+        {/* Ended bills */}
+        {endedBills.length > 0 && (
+          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
+            <Card className="bg-card border-border">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base font-semibold text-foreground">Ended Bills</CardTitle>
+                <p className="text-xs text-muted-foreground">Bills closed out with a final payment, and what each cost over its lifetime</p>
+              </CardHeader>
+              <CardContent>
+                <div className="divide-y divide-border/60">
+                  {endedBills.map(({ bill, endedAt, firstPaid, count, total }) => (
+                    <div key={bill.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-emerald-500/10 text-emerald-500">
+                        <Flag className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-foreground truncate">{bill.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {bill.category} · Ended {format(endedAt, "MMM d, yyyy")}
+                          {firstPaid && ` · ${count} payment${count !== 1 ? "s" : ""} since ${format(firstPaid, "MMM yyyy")}`}
+                        </p>
+                      </div>
+                      <span className="text-sm font-display font-bold text-foreground shrink-0">{formatCurrency(total)}</span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="rounded-lg gap-1.5 text-muted-foreground shrink-0"
+                        disabled={reopenBill.isPending}
+                        onClick={() => {
+                          if (window.confirm(`Reopen ${bill.name}? It returns to the dashboard with its next cycle queued.`)) {
+                            reopenBill.mutate(bill.id);
+                          }
+                        }}
+                        data-testid={`button-reopen-bill-${bill.id}`}
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Reopen
+                      </Button>
+                    </div>
+                  ))}
                 </div>
               </CardContent>
             </Card>

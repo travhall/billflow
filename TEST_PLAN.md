@@ -53,6 +53,9 @@ Click it to open the Feature Demo panel, which lets you trigger the overdue bann
 | 4b | Note "Reset for next cycle" checkbox (checked by default) | Checkbox is visible |
 | 4c | Submit | Bill marked paid; new pending record created for next cycle |
 | 4d | Revert the payment (Undo button) | Bill returns to pending; next-cycle record removed |
+| 4e | Mark Paid on another bill, tick **This is the final payment** | "Reset for next cycle" greys out; button reads "Confirm Final Payment" |
+| 4f | Submit | Bill leaves the dashboard; History shows its payments with an "Ended Mon YYYY" badge |
+| 4g | Analytics → **Ended Bills** → **Reopen** on that bill | Bill returns to the dashboard with its next cycle pending |
 
 ---
 

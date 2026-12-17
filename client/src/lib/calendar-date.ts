@@ -1,3 +1,4 @@
+import { parseISO } from "date-fns";
 import type { Payment } from "@shared/schema";
 
 /**
@@ -20,6 +21,14 @@ export function toCalendarDateString(value: unknown): string {
   if (Number.isNaN(d.getTime())) return value as string;
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T00:00:00.000`;
+}
+
+/**
+ * Parses a stored calendar-day timestamp (e.g. `bills.endedAt`) to local
+ * midnight of that day, so `format()` shows the day that was stored.
+ */
+export function parseCalendarDate(value: unknown): Date {
+  return parseISO(toCalendarDateString(value));
 }
 
 /** Returns the payment with `dueDate`/`paidDate` pinned to their calendar day. */

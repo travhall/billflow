@@ -1,7 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
-import { type InsertBill, type CreateBillRequest } from "@shared/schema";
+import { type InsertBill, type CreateBillRequest, type Bill, type Payment } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
+import { toCalendarDateString } from "@/lib/calendar-date";
 
 export function useBills() {
   return useQuery({
@@ -9,7 +10,13 @@ export function useBills() {
     queryFn: async () => {
       const res = await fetch(api.bills.list.path);
       if (!res.ok) throw new Error("Failed to fetch bills");
-      return api.bills.list.responses[200].parse(await res.json());
+      // endedAt is a calendar day (the final payment's paid date), so pin it
+      // the same way payment dates are — see lib/calendar-date.ts.
+      return api.bills.list.responses[200].parse(await res.json()).map((bill) =>
+        bill.endedAt
+          ? { ...bill, endedAt: toCalendarDateString(bill.endedAt) as unknown as Bill["endedAt"] }
+          : bill
+      );
     },
   });
 }
@@ -97,6 +104,48 @@ export function useDeleteBill() {
     },
     onError: (err: Error) => {
       toast({ title: "Couldn't archive bill", description: err.message, variant: "destructive" });
+    },
+  });
+}
+
+// Raw request (no hook) for the same reason as the ones in use-payments.ts:
+// mark-paid-dialog fires its own combined toast after the request.
+export async function recordFinalPaymentRequest(
+  billId: number,
+  data: { paymentId?: number; amount: string; paidDate: Date; dueDate: Date; confirmationNumber?: string }
+): Promise<{ paid: Payment; bill: Bill }> {
+  const res = await fetch(buildUrl(api.bills.finalPayment.path, { id: billId }), {
+    method: api.bills.finalPayment.method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.message || "Failed to record final payment");
+  }
+  return api.bills.finalPayment.responses[200].parse(await res.json());
+}
+
+export function useReopenBill() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(buildUrl(api.bills.reopen.path, { id }), { method: api.bills.reopen.method });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        throw new Error(error.message || "Failed to reopen bill");
+      }
+      return api.bills.reopen.responses[200].parse(await res.json());
+    },
+    onSuccess: (bill) => {
+      queryClient.invalidateQueries({ queryKey: [api.bills.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.payments.list.path] });
+      toast({ title: "Bill Reopened", description: `${bill.name} is back on the dashboard with its next cycle queued.` });
+    },
+    onError: (err: Error) => {
+      toast({ title: "Couldn't reopen bill", description: err.message, variant: "destructive" });
     },
   });
 }
