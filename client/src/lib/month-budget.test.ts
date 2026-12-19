@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getBillsForMonth } from "./month-budget";
+import { canPayAhead, getBillsForMonth } from "./month-budget";
 import type { Bill, Payment } from "@shared/schema";
 
 const bill = (over: Partial<Bill>): Bill =>
@@ -67,5 +67,24 @@ describe("getBillsForMonth", () => {
     );
     expect(items.map(i => i.bill.id)).toEqual([5]);
     expect(items[0].dueDate.getTime()).toBe(new Date(2027, 1, 28).getTime());
+  });
+});
+
+describe("canPayAhead", () => {
+  const pending = { status: "pending", projected: false, paymentId: 7 };
+
+  it("allows an unpaid row with a real payment in next month's view", () => {
+    expect(canPayAhead(pending, 1)).toBe(true);
+  });
+
+  it("is off for the current month and for months beyond next", () => {
+    expect(canPayAhead(pending, 0)).toBe(false);
+    expect(canPayAhead(pending, 2)).toBe(false);
+    expect(canPayAhead(pending, 12)).toBe(false);
+  });
+
+  it("is off for rows already paid or only projected from the schedule", () => {
+    expect(canPayAhead({ ...pending, status: "paid" }, 1)).toBe(false);
+    expect(canPayAhead({ status: "pending", projected: true, paymentId: undefined }, 1)).toBe(false);
   });
 });

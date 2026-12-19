@@ -16,7 +16,7 @@ import { type Bill } from "@shared/schema";
 import { startOfMonth, endOfMonth, parseISO, isBefore, isSameMonth, isSameYear, startOfDay, addMonths, format } from "date-fns";
 import { sumAmounts } from "@/lib/money";
 import { getBillCycleStatus, isDueSoon, formatRelativeDue } from "@/lib/bill-status";
-import { getBillsForMonth } from "@/lib/month-budget";
+import { getBillsForMonth, canPayAhead } from "@/lib/month-budget";
 import { getDueDateForMonth, isEveryMonth } from "@shared/date-utils";
 import { useMemo, useEffect, type ReactNode } from "react";
 import { motion } from "framer-motion";
@@ -93,6 +93,8 @@ interface BillTableProps {
   headerExtra?: ReactNode;
   /** Future-month preview: no payment actions, no "counts toward" hints. */
   readOnly?: boolean;
+  /** Months past the current one this table is showing (0 = current month). */
+  monthsAhead?: number;
 }
 
 // Hoisted to module scope (not defined inside Dashboard) so it keeps a
@@ -112,6 +114,7 @@ function BillTable({
   revertPending,
   headerExtra,
   readOnly = false,
+  monthsAhead = 0,
 }: BillTableProps) {
   return (
     <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-sm overflow-hidden mb-8 transition-colors">
@@ -305,6 +308,16 @@ function BillTable({
                         className="bg-primary text-primary-foreground hover-elevate shadow-sm h-8 rounded-lg text-xs font-semibold px-3"
                       >
                         Mark Paid
+                      </Button>
+                    )}
+
+                    {readOnly && canPayAhead(item, monthsAhead) && (
+                      <Button
+                        size="sm"
+                        onClick={() => onMarkPaid(item.bill, item.dueDate, item.paymentId)}
+                        className="bg-primary text-primary-foreground hover-elevate shadow-sm h-8 rounded-lg text-xs font-semibold px-3"
+                      >
+                        {isDueSoon(item.bill, item.dueDate, new Date()) ? "Mark Paid" : "Pay Ahead"}
                       </Button>
                     )}
 
@@ -710,6 +723,7 @@ export default function Dashboard() {
               title={monthTitle}
               headerExtra={monthNav}
               readOnly={monthOffset > 0}
+              monthsAhead={monthOffset}
               sortConfig={sortConfig}
               onSort={handleSort}
               onShowHistory={setHistoryBill}

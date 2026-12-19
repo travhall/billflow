@@ -60,3 +60,29 @@ export function getBillsForMonth(bills: Bill[], payments: Payment[], month: Date
   }
   return items;
 }
+
+/**
+ * How far ahead the budget view allows paying. Only the next cycle's payment
+ * row exists in advance (it's queued when the current cycle is paid), and
+ * paying two cycles out invites "which month am I paying?" confusion — so the
+ * next month is the limit.
+ */
+export const MAX_PAY_AHEAD_MONTHS = 1;
+
+/**
+ * Whether a row in a future-month view can be paid from there: it must be
+ * within the pay-ahead window, still unpaid, and backed by a real payment
+ * row (a projected row has nothing to mark paid yet).
+ */
+export function canPayAhead(
+  item: { status: string; projected?: boolean; paymentId: number | undefined },
+  monthsAhead: number,
+): boolean {
+  return (
+    monthsAhead >= 1 &&
+    monthsAhead <= MAX_PAY_AHEAD_MONTHS &&
+    item.status === "pending" &&
+    !item.projected &&
+    item.paymentId !== undefined
+  );
+}
