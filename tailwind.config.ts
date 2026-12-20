@@ -105,5 +105,13 @@ export default {
       },
     },
   },
-  plugins: [require("tailwindcss-animate"), require("@tailwindcss/typography")],
+  plugins: [
+    require("tailwindcss-animate"),
+    require("@tailwindcss/typography"),
+    // `coarse:` applies on touch-first devices, where controls need 44px targets.
+    function ({ addVariant }: { addVariant: (name: string, definition: string) => void }) {
+      addVariant("coarse", "@media (pointer: coarse)");
+      addVariant("fine-hover", "@media (hover: hover) and (pointer: fine)");
+    },
+  ],
 } satisfies Config;

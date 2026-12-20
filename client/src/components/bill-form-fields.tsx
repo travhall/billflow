@@ -9,6 +9,8 @@ import { format } from "date-fns";
 import { requestNotificationPermission, type NotificationPermission } from "@/lib/notifications";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/utils";
+import { useBills } from "@/hooks/use-bills";
+import { useMemo } from "react";
 
 interface BillFormFieldsProps {
   form: UseFormReturn<any>;
@@ -44,6 +46,12 @@ export function BillFormFields({
   const isVariable = form.watch("isVariable");
   const watchedAmount = form.watch("defaultAmount");
   const { toast } = useToast();
+  // Suggest categories already in use so "Subscription" vs "Subscriptions" doesn't fork the analytics.
+  const { data: existingBills } = useBills();
+  const categoryOptions = useMemo(
+    () => Array.from(new Set((existingBills ?? []).map((b) => b.category.trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
+    [existingBills]
+  );
 
   async function enableReminders() {
     const result = await requestNotificationPermission();
@@ -89,7 +97,10 @@ export function BillFormFields({
         <FormField control={form.control} name="category" render={({ field }) => (
           <FormItem>
             <FormLabel>Category</FormLabel>
-            <FormControl><Input placeholder="e.g. Utilities" {...field} /></FormControl>
+            <FormControl><Input placeholder="e.g. Utilities" list="bill-category-options" autoComplete="off" {...field} /></FormControl>
+            <datalist id="bill-category-options">
+              {categoryOptions.map((c) => <option key={c} value={c} />)}
+            </datalist>
             <FormMessage />
           </FormItem>
         )} />

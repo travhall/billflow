@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useState, useEffect } from "react";
 import { createPaymentRequest, updatePaymentRequest, markPaidAndResetRequest, resetPaymentRequest } from "@/hooks/use-payments";
 import { recordFinalPaymentRequest } from "@/hooks/use-bills";
@@ -39,25 +39,37 @@ export function MarkPaidDialog() {
   const [amount, setAmount] = useState("");
   const [paidDate, setPaidDate] = useState("");
   const [confirmationNumber, setConfirmationNumber] = useState("");
-  const [resetCycle, setResetCycle] = useState(true);
-  const [isFinal, setIsFinal] = useState(false);
+  // What happens once this payment is recorded.
+  const [afterPay, setAfterPay] = useState<"next" | "none" | "final">("next");
   const [isPending, setIsPending] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
+  const resetCycle = afterPay === "next";
+  const isFinal = afterPay === "final";
 
   useEffect(() => {
     if (isOpen && bill) {
       setAmount(bill.defaultAmount);
-      setPaidDate(new Date().toISOString().split('T')[0]);
+      // The local calendar day: toISOString() is UTC and prefills tomorrow after ~6pm in US time zones.
+      setPaidDate(format(new Date(), "yyyy-MM-dd"));
       setConfirmationNumber("");
-      setResetCycle(true);
-      setIsFinal(false);
+      setAfterPay("next");
+      setShowErrors(false);
     }
   }, [isOpen, bill]);
 
   if (!bill || !dueDate) return null;
 
+  const amountValid = Number.isFinite(Number(amount)) && Number(amount) > 0;
+  const nextLabel = bill.frequency === "yearly"
+    ? (bill.intervalYears && bill.intervalYears > 1 ? `${bill.intervalYears}-year` : "annual")
+    : (bill.intervalMonths && bill.intervalMonths > 1 ? `${bill.intervalMonths}-month` : "monthly");
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!amount || !paidDate) return;
+    if (!amountValid || !paidDate) {
+      setShowErrors(true);
+      return;
+    }
 
     setIsPending(true);
 
@@ -144,12 +156,18 @@ export function MarkPaidDialog() {
           : "The bill has been marked as paid.",
       });
       closeDialog();
-    } catch {
+    } catch (err) {
       // Rollback optimistic update on failure
       if (previousPayments) {
         queryClient.setQueryData([api.payments.list.path], previousPayments);
       }
-      toast({ title: "Error", description: "Failed to record payment", variant: "destructive" });
+      toast({
+        title: "Couldn't record the payment",
+        description: err instanceof Error && err.message
+          ? `${err.message} Check the details and try again.`
+          : "Couldn't reach the server. Check your connection and try again.",
+        variant: "destructive",
+      });
     } finally {
       setIsPending(false);
     }
@@ -169,16 +187,24 @@ export function MarkPaidDialog() {
           <div className="space-y-2">
             <Label htmlFor="amount">Amount Paid</Label>
             <div className="relative">
-              <span className="absolute left-3 top-2.5 text-muted-foreground">$</span>
+              <span className="absolute left-3 top-2.5 text-muted-foreground" aria-hidden="true">$</span>
               <Input
                 id="amount"
                 type="number"
+                inputMode="decimal"
                 step="0.01"
+                min="0.01"
+                required
+                aria-invalid={showErrors && !amountValid}
+                aria-describedby={showErrors && !amountValid ? "amount-error" : undefined}
                 className="pl-7 rounded-xl"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
               />
             </div>
+            {showErrors && !amountValid && (
+              <p id="amount-error" role="alert" className="text-xs text-destructive">Enter an amount greater than $0.00.</p>
+            )}
           </div>
 
           <div className="space-y-2">
@@ -203,47 +229,39 @@ export function MarkPaidDialog() {
             />
           </div>
 
-          <div className={`flex items-center gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3 ${isFinal ? "opacity-50" : ""}`}>
-            <Checkbox
-              id="reset-cycle"
-              checked={resetCycle && !isFinal}
-              disabled={isFinal}
-              onCheckedChange={(v) => setResetCycle(!!v)}
-            />
-            <div>
-              <label htmlFor="reset-cycle" className="text-sm font-medium text-foreground cursor-pointer">
-                Reset for next cycle
-              </label>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Automatically queue the next {bill.frequency === "yearly"
-                  ? (bill.intervalYears && bill.intervalYears > 1 ? `${bill.intervalYears}-year` : "annual")
-                  : (bill.intervalMonths && bill.intervalMonths > 1 ? `${bill.intervalMonths}-month` : "monthly")} payment
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3">
-            <Checkbox
-              id="final-payment"
-              checked={isFinal}
-              onCheckedChange={(v) => setIsFinal(!!v)}
-              data-testid="checkbox-final-payment"
-            />
-            <div>
-              <label htmlFor="final-payment" className="text-sm font-medium text-foreground cursor-pointer">
-                This is the final payment
-              </label>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                End this bill. It leaves your active bills; its history is kept.
-              </p>
-            </div>
-          </div>
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium text-foreground mb-2">After this payment</legend>
+            <RadioGroup value={afterPay} onValueChange={(v) => setAfterPay(v as "next" | "none" | "final")} className="gap-2">
+              {([
+                { value: "next", label: `Queue the next ${nextLabel} payment`, hint: "The usual choice: the bill carries on." },
+                { value: "none", label: "Don't queue another payment", hint: "Record this one only; the bill stays active." },
+                { value: "final", label: "This was the final payment", hint: "End this bill. It leaves your active bills; its history is kept." },
+              ] as const).map((opt) => (
+                <label
+                  key={opt.value}
+                  htmlFor={`after-pay-${opt.value}`}
+                  className="flex items-start gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3 cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+                >
+                  <RadioGroupItem
+                    id={`after-pay-${opt.value}`}
+                    value={opt.value}
+                    className="mt-0.5"
+                    data-testid={`radio-after-pay-${opt.value}`}
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-foreground">{opt.label}</span>
+                    <span className="block text-xs text-muted-foreground mt-0.5">{opt.hint}</span>
+                  </span>
+                </label>
+              ))}
+            </RadioGroup>
+          </fieldset>
 
           <div className="pt-1 flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={closeDialog} className="rounded-xl">Cancel</Button>
             <Button
               type="submit"
-              className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-lg shadow-emerald-600/20"
+              className="bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl shadow-lg shadow-emerald-700/20 coarse:h-11"
               disabled={isPending}
             >
               {isPending ? "Saving..." : isFinal ? "Confirm Final Payment" : "Confirm Payment"}

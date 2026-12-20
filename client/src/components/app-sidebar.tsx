@@ -27,7 +27,7 @@ export function AppSidebar() {
         <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-violet-600 flex items-center justify-center shadow-lg shadow-primary/25 text-white shrink-0">
           <Wallet className="w-6 h-6" />
         </div>
-        <h1 className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-violet-400 font-display truncate group-data-[collapsible=icon]:hidden">
+        <h1 className="text-xl font-bold text-primary font-display truncate group-data-[collapsible=icon]:hidden">
           BillFlow
         </h1>
       </SidebarHeader>

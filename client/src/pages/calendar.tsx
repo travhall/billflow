@@ -204,6 +204,15 @@ export default function CalendarPage() {
   }, [monthDate]);
 
   const selectedDayBills = selectedDate ? billsByDay.get(format(selectedDate, "yyyy-MM-dd")) ?? [] : [];
+  // Categories with a bill due this month, for the legend under the grid.
+  const monthCategories = Array.from(
+    new Set(
+      gridDays
+        .filter((d) => isSameMonth(d, monthDate))
+        .flatMap((d) => billsByDay.get(format(d, "yyyy-MM-dd")) ?? [])
+        .map(({ bill }) => bill.category)
+    )
+  ).sort((a, b) => a.localeCompare(b));
 
   if (billsLoading || paymentsLoading || scheduleLoading) {
     return (
@@ -224,31 +233,32 @@ export default function CalendarPage() {
         </div>
 
         <div className="bg-card border border-border rounded-2xl overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-2.5 border-b border-border">
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setMonthDate((d) => subMonths(d, 1))} aria-label="Previous month">
-                <ChevronLeft className="h-3.5 w-3.5" />
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between px-4 py-2.5 border-b border-border">
+            <div className="flex items-center justify-between sm:justify-start gap-2">
+              <Button variant="outline" size="icon" className="h-9 w-9 coarse:h-11 coarse:w-11" onClick={() => setMonthDate((d) => subMonths(d, 1))} aria-label="Previous month">
+                <ChevronLeft className="h-4 w-4" />
               </Button>
-              <h2 className="text-sm font-display font-bold text-foreground w-32 text-center">
+              <h2 className="text-sm font-display font-bold text-foreground sm:w-32 text-center" aria-live="polite">
                 {format(monthDate, "MMMM yyyy")}
               </h2>
-              <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setMonthDate((d) => addMonths(d, 1))} aria-label="Next month">
-                <ChevronRight className="h-3.5 w-3.5" />
+              <Button variant="outline" size="icon" className="h-9 w-9 coarse:h-11 coarse:w-11" onClick={() => setMonthDate((d) => addMonths(d, 1))} aria-label="Next month">
+                <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
             <button
               onClick={() => setScheduleDialogOpen(true)}
-              className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+              aria-label={schedule ? `Pay schedule: ${describeSchedule(schedule)}. Edit` : "Set your pay schedule"}
+              className="flex items-center justify-center sm:justify-start gap-1.5 min-h-9 coarse:min-h-11 text-xs text-muted-foreground hover:text-foreground transition-colors"
             >
-              <DollarSign className="h-3 w-3 text-emerald-600" />
-              {schedule ? describeSchedule(schedule) : "Set your pay schedule"}
-              <Pencil className="h-3 w-3" />
+              <DollarSign className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+              <span>{schedule ? describeSchedule(schedule) : "Set your pay schedule"}</span>
+              <Pencil className="h-3 w-3 shrink-0" aria-hidden="true" />
             </button>
           </div>
 
           <div className="grid grid-cols-7 border-b border-border">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-              <div key={d} className="px-2 py-1.5 text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div key={d} className="px-1 sm:px-2 py-1.5 text-center text-xs font-semibold text-muted-foreground">
                 {d}
               </div>
             ))}
@@ -268,6 +278,11 @@ export default function CalendarPage() {
                   key={dayKey}
                   onClick={() => hasActivity && setSelectedDate(day)}
                   disabled={!hasActivity}
+                  aria-label={
+                    hasActivity
+                      ? `${format(day, "EEEE, MMMM d")}: ${dayBills.length} ${dayBills.length === 1 ? "bill" : "bills"} due${isPayday ? ", payday" : ""}`
+                      : format(day, "EEEE, MMMM d")
+                  }
                   className={clsx(
                     "min-h-20 border-b border-r border-border p-1.5 text-left flex flex-col gap-1 transition-colors",
                     hasActivity && "hover:bg-muted/30 cursor-pointer",
@@ -285,13 +300,13 @@ export default function CalendarPage() {
                     >
                       {format(day, "d")}
                     </span>
-                    {isPayday && <DollarSign className="h-3 w-3 text-emerald-600 shrink-0" />}
+                    {isPayday && <DollarSign className="h-3 w-3 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />}
                   </div>
-                  <div className="flex flex-wrap gap-1">
+                  <div className="flex flex-wrap gap-1" aria-hidden="true">
                     {dayBills.slice(0, 4).map(({ bill }) => (
                       <span
                         key={bill.id}
-                        className="h-1.5 w-1.5 rounded-full shrink-0"
+                        className="h-2 w-2 rounded-full shrink-0"
                         style={{ backgroundColor: getCategoryColor(bill.category) }}
                         title={bill.name}
                       />
@@ -300,6 +315,19 @@ export default function CalendarPage() {
                 </button>
               );
             })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 border-t border-border text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <DollarSign className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" /> Payday
+            </span>
+            {monthCategories.map((category) => (
+              <span key={category} className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: getCategoryColor(category) }} aria-hidden="true" />
+                {category}
+              </span>
+            ))}
+            <span className="sm:ml-auto">Tap a day to see its bills</span>
           </div>
         </div>
       </div>

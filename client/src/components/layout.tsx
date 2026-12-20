@@ -19,7 +19,7 @@ export function Layout({ children }: LayoutProps) {
         
         <div className="flex flex-col flex-1 min-w-0 bg-background text-foreground">
           <header className="flex items-center justify-between p-2 border-b border-border bg-background/50 backdrop-blur-sm sticky top-0 z-50">
-            <SidebarTrigger className="h-9 w-9" />
+            <SidebarTrigger className="h-9 w-9 coarse:h-11 coarse:w-11" />
             <div className="flex items-center gap-2">
               <ThemeToggle />
             </div>

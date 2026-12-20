@@ -8,6 +8,7 @@ import NotFound from "@/pages/not-found";
 import { InstallPrompt } from "@/components/install-prompt";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { lazy, Suspense, useEffect } from "react";
+import { MotionConfig } from "framer-motion";
 import { checkAndSendReminders, checkBudgetOverages } from "@/lib/notifications";
 import type { Bill, Payment, CategoryBudget } from "@shared/schema";
 
@@ -55,9 +56,11 @@ function App() {
       <ThemeProvider defaultTheme="light" storageKey="billflow-theme">
         <TooltipProvider>
           <NotificationRunner />
-          <ErrorBoundary>
-            <Router />
-          </ErrorBoundary>
+          <MotionConfig reducedMotion="user">
+            <ErrorBoundary>
+              <Router />
+            </ErrorBoundary>
+          </MotionConfig>
           <Toaster />
           <InstallPrompt />
         </TooltipProvider>
