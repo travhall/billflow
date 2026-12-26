@@ -1,6 +1,6 @@
 import { describeFrequency } from "@shared/date-utils";
 import { useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -12,10 +12,13 @@ import {
 } from "@/components/ui/table";
 import { useCreateBill } from "@/hooks/use-bills";
 import { parseBillsCSV, type ParseResult } from "@/lib/csv-import";
-import { Upload } from "lucide-react";
 
-export function ImportBillsDialog() {
-  const [isOpen, setIsOpen] = useState(false);
+interface ImportBillsDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function ImportBillsDialog({ open, onOpenChange }: ImportBillsDialogProps) {
   const [result, setResult] = useState<ParseResult | null>(null);
   const [isImporting, setIsImporting] = useState(false);
   const createBill = useCreateBill();
@@ -59,21 +62,12 @@ export function ImportBillsDialog() {
       });
     }
     setIsImporting(false);
-    setIsOpen(false);
+    onOpenChange(false);
     reset();
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={(o) => { setIsOpen(o); if (!o) reset(); }}>
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          className="rounded-xl gap-2 border-border"
-        >
-          <Upload className="w-4 h-4" />
-          Import CSV
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) reset(); }}>
       <DialogContent className="sm:max-w-[600px] bg-card p-0 overflow-hidden border border-border shadow-2xl rounded-2xl">
         <div className="bg-muted/40 p-6 border-b border-border">
           <DialogTitle className="text-xl font-display font-bold text-foreground">Import Bills from CSV</DialogTitle>

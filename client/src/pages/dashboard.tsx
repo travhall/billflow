@@ -4,7 +4,6 @@ import { Layout } from "@/components/layout";
 import { StatsCards } from "@/components/stats-cards";
 import { BillTable, type BillStatusItem, type SortConfig } from "@/components/bill-table";
 import { useCreateBillStore } from "@/components/create-bill-dialog";
-import { ImportBillsDialog } from "@/components/import-bills-dialog";
 import { useMarkPaidDialog } from "@/components/mark-paid-dialog";
 import { BillHistorySheet } from "@/components/bill-history-sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -246,7 +245,6 @@ export default function Dashboard() {
             <p className="text-muted-foreground">Overview of your bills for {format(viewMonth, 'MMMM yyyy')}</p>
           </div>
           <div className="flex items-center gap-2">
-            <ImportBillsDialog />
           </div>
         </div>
 

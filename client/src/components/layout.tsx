@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { AppHeader } from "./app-header";
+import { CommandMenu } from "@/components/command-menu";
+import { ImportBillsDialog } from "@/components/import-bills-dialog";
 import { CreateBillDialog, useCreateBillStore } from "@/components/create-bill-dialog";
 import { MarkPaidDialog } from "@/components/mark-paid-dialog";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
@@ -9,7 +12,9 @@ interface LayoutProps {
 
 export function Layout({ children }: LayoutProps) {
   const openAddBill = useCreateBillStore(s => s.openDialog);
-  useKeyboardShortcuts({ onOpenAddBill: openAddBill });
+  const [finding, setFinding] = useState(false);
+  const [importing, setImporting] = useState(false);
+  useKeyboardShortcuts({ onOpenAddBill: openAddBill, onFocusSearch: () => setFinding(true) });
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background font-sans text-foreground">
@@ -19,12 +24,14 @@ export function Layout({ children }: LayoutProps) {
       >
         Skip to content
       </a>
-      <AppHeader />
+      <AppHeader onFind={() => setFinding(true)} onImport={() => setImporting(true)} />
       <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">{children}</div>
       </main>
       <CreateBillDialog />
       <MarkPaidDialog />
+      <CommandMenu open={finding} onOpenChange={setFinding} onImport={() => setImporting(true)} />
+      <ImportBillsDialog open={importing} onOpenChange={setImporting} />
     </div>
   );
 }
