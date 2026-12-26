@@ -93,7 +93,7 @@ export function ImportBillsDialog() {
             type="file"
             accept=".csv"
             onChange={handleFileChange}
-            className="block w-full text-sm text-foreground file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-primary file:text-white file:cursor-pointer cursor-pointer"
+            className="block w-full text-sm text-foreground file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-primary file:text-primary-foreground file:cursor-pointer cursor-pointer"
           />
 
           {result && result.errors.length > 0 && (
@@ -145,7 +145,7 @@ export function ImportBillsDialog() {
             <Button
               onClick={handleImport}
               disabled={result.valid.length === 0 || isImporting}
-              className="w-full rounded-xl py-6 font-semibold bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20"
+              className="w-full rounded-xl py-6 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground"
             >
               {isImporting ? "Importing..." : `Import ${result.valid.length} bill${result.valid.length === 1 ? "" : "s"}`}
             </Button>

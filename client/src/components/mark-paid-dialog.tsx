@@ -261,7 +261,7 @@ export function MarkPaidDialog() {
             <Button type="button" variant="ghost" onClick={closeDialog} className="rounded-xl">Cancel</Button>
             <Button
               type="submit"
-              className="bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl shadow-lg shadow-emerald-700/20 coarse:h-11"
+              className="rounded-xl coarse:h-11"
               disabled={isPending}
             >
               {isPending ? "Saving..." : isFinal ? "Confirm Final Payment" : "Confirm Payment"}

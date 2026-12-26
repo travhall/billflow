@@ -1,11 +1,10 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertBillSchema, type CreateBillRequest } from "@shared/schema";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { useCreateBill } from "@/hooks/use-bills";
-import { Plus } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { getNotificationPermission } from "@/lib/notifications";
@@ -69,12 +68,6 @@ export function CreateBillDialog() {
 
   return (
     <Dialog open={isOpen} onOpenChange={(o) => o ? openDialog() : closeDialog()}>
-      <DialogTrigger asChild>
-        <Button className="rounded-xl bg-primary hover:bg-primary/90 shadow-lg shadow-primary/25 text-white gap-2 pl-4 pr-5 transition-all hover:scale-105 active:scale-95">
-          <Plus className="w-5 h-5" />
-          Add Bill
-        </Button>
-      </DialogTrigger>
       <DialogContent className="sm:max-w-[500px] bg-card p-0 overflow-hidden border border-border shadow-2xl rounded-2xl">
         <div className="bg-muted/40 p-6 border-b border-border">
           <DialogTitle className="text-xl font-display font-bold text-foreground">Add New Bill</DialogTitle>
@@ -89,7 +82,7 @@ export function CreateBillDialog() {
               <div className="pt-2">
                 <Button
                   type="submit"
-                  className="w-full rounded-xl py-6 font-semibold bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20"
+                  className="w-full rounded-xl py-6 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground"
                   disabled={createBill.isPending}
                 >
                   {createBill.isPending ? "Creating..." : "Create Bill"}

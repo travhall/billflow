@@ -3,10 +3,9 @@ import { usePayments } from "@/hooks/use-payments";
 import { Layout } from "@/components/layout";
 import { StatsCards } from "@/components/stats-cards";
 import { BillTable, type BillStatusItem, type SortConfig } from "@/components/bill-table";
-import { CreateBillDialog, useCreateBillStore } from "@/components/create-bill-dialog";
+import { useCreateBillStore } from "@/components/create-bill-dialog";
 import { ImportBillsDialog } from "@/components/import-bills-dialog";
-import { MarkPaidDialog, useMarkPaidDialog } from "@/components/mark-paid-dialog";
-import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
+import { useMarkPaidDialog } from "@/components/mark-paid-dialog";
 import { BillHistorySheet } from "@/components/bill-history-sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -50,11 +49,6 @@ export default function Dashboard() {
   const viewMonth = useMemo(() => addMonths(startOfMonth(new Date()), monthOffset), [monthOffset]);
   const searchRef = useRef<HTMLInputElement>(null);
   const { openDialog: openAddBill } = useCreateBillStore();
-
-  useKeyboardShortcuts({
-    onOpenAddBill: openAddBill,
-    onFocusSearch: () => searchRef.current?.focus(),
-  });
 
   const handleSort = (key: string) => {
     setSortConfig(prev => {
@@ -253,7 +247,6 @@ export default function Dashboard() {
           </div>
           <div className="flex items-center gap-2">
             <ImportBillsDialog />
-            <CreateBillDialog />
           </div>
         </div>
 
@@ -406,7 +399,7 @@ export default function Dashboard() {
               Add your first recurring bill to start tracking your payments and budget.
             </p>
             <div className="flex flex-col sm:flex-row items-center gap-4">
-              <CreateBillDialog />
+              <Button onClick={openAddBill}>Add bill</Button>
               <p className="text-xs text-muted-foreground">
                 Press <kbd className="px-1.5 py-0.5 rounded bg-muted border border-border text-xs font-mono">N</kbd> anytime to add a bill
               </p>
@@ -522,7 +515,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      <MarkPaidDialog />
       <BillHistorySheet
         bill={historyBill}
         payments={payments ?? []}
