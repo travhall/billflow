@@ -39,9 +39,10 @@ authentication by design — runs locally on the owner's machine.
 - `shared/schema.ts` — Drizzle table definitions + Zod schemas (`bills`, `payments`, `categoryBudgets`).
 - `shared/routes.ts` — typed API contract (`api.bills.*`, `api.payments.*`) consumed by `client/src/hooks/use-bills.ts`/`use-payments.ts`. Not all endpoints are covered by this contract yet (budgets, `/reset`, `/revert`) — see `plans/014-unify-api-contract.md`.
 - `client/src/hooks/` — TanStack Query hooks, one per resource.
-- `client/src/pages/` — route-level components (dashboard, history, upcoming, analytics).
+- `client/src/pages/` — route-level components (summary at `/`, year, history, analytics). `/upcoming` and `/calendar` redirect to `/year`.
 - `client/src/components/` — shared UI; `components/ui/` is vendored shadcn/ui, not hand-maintained.
-- `client/src/lib/bill-status.ts` — `getBillCycleStatus(bill, payments, today)` is the single source of truth for a bill's current-cycle status on the Dashboard: `"paid"` (a payment covers the current cycle), `"overdue"`/`"pending"` (the oldest unpaid payment, before/after its due date), plus an optional `nextCycle` preview (the already-created next payment) shown once a bill is paid. `client/src/pages/upcoming.tsx` has its own independent, simpler status logic for its month-grid view — the two are deliberately not unified (different granularity needs).
+- `client/src/lib/year-model.ts` — the single source of month rows and their state (`paid`, `overdue`, `dueSoon`, `toPay`, `expected`) for both Summary and Year. A payment belongs to the month it's due; months without a payment row get projected rows, which are always `expected`. `client/src/lib/bill-status.ts` now only supplies `DUE_SOON_DAYS` to it (`getBillCycleStatus` is left from the old dashboard and has no callers in the app).
+- Theme ("Signal"): tokens in `client/src/index.css`. `primary` (lime) is a fill or outline, never text; lime-colored text uses `mark`. `due` (amber) means overdue only.
 
 ## Data model
 

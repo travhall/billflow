@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from "react";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { Warning, ArrowClockwise } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 
 interface Props {
@@ -38,7 +38,7 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="min-h-screen w-full flex items-center justify-center bg-background p-6">
           <div className="max-w-md w-full text-center space-y-6">
             <div className="w-16 h-16 rounded-2xl bg-destructive/10 flex items-center justify-center mx-auto">
-              <AlertTriangle className="w-8 h-8 text-destructive" />
+              <Warning className="w-8 h-8 text-destructive" />
             </div>
             <div>
               <h1 className="text-2xl font-display font-bold text-foreground">Something went wrong</h1>
@@ -53,7 +53,7 @@ export class ErrorBoundary extends Component<Props, State> {
             )}
             <div className="flex gap-3 justify-center">
               <Button onClick={this.handleReset} variant="outline" className="rounded-xl gap-2">
-                <RefreshCw className="w-4 h-4" />
+                <ArrowClockwise className="w-4 h-4" />
                 Try Again
               </Button>
               <Button onClick={() => window.location.reload()} className="rounded-xl">

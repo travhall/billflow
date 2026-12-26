@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -14,10 +14,8 @@ import type { Bill, Payment, CategoryBudget } from "@shared/schema";
 
 const Summary = lazy(() => import("@/pages/summary"));
 const History = lazy(() => import("@/pages/history"));
-const Upcoming = lazy(() => import("@/pages/upcoming"));
 const Year = lazy(() => import("@/pages/year"));
 const Analytics = lazy(() => import("@/pages/analytics"));
-const CalendarPage = lazy(() => import("@/pages/calendar"));
 
 function NotificationRunner() {
   const { data: bills } = useQuery<Bill[]>({ queryKey: ["/api/bills"] });
@@ -43,8 +41,8 @@ function Router() {
         <Route path="/" component={Summary} />
         <Route path="/year" component={Year} />
         <Route path="/history" component={History} />
-        <Route path="/upcoming" component={Upcoming} />
-        <Route path="/calendar" component={CalendarPage} />
+        <Route path="/upcoming">{() => <Redirect to="/year" replace />}</Route>
+        <Route path="/calendar">{() => <Redirect to="/year" replace />}</Route>
         <Route path="/analytics" component={Analytics} />
         <Route component={NotFound} />
       </Switch>

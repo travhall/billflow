@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { Bell } from "lucide-react";
+import { Bell } from "@phosphor-icons/react";
 import { format } from "date-fns";
 import { requestNotificationPermission, type NotificationPermission } from "@/lib/notifications";
 import { useToast } from "@/hooks/use-toast";

@@ -22,7 +22,7 @@ import {
   Legend,
 } from "recharts";
 import { format, parseISO, subMonths, startOfMonth, endOfMonth, isWithinInterval } from "date-fns";
-import { TrendingUp, DollarSign, Calendar, Award, Pencil, Plus, X, Check, Trash2, Flag, RotateCcw } from "lucide-react";
+import { TrendUp, CurrencyDollar, CalendarBlank, Medal, PencilSimple, Plus, X, Check, Trash, Flag, ArrowCounterClockwise } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { clsx } from "clsx";
 import { getCategoryColor } from "@/lib/category-colors";
@@ -40,7 +40,7 @@ interface CustomTooltipProps {
 function MonthTooltip({ active, payload, label }: CustomTooltipProps) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-card border border-border rounded-xl px-4 py-2 shadow-xl text-sm">
+    <div className="bg-card border border-border rounded-xl px-4 py-2 text-sm">
       <p className="font-semibold text-foreground mb-1">{label}</p>
       <p className="text-mark font-display font-bold">{formatCurrency(payload[0].value)}</p>
     </div>
@@ -50,7 +50,7 @@ function MonthTooltip({ active, payload, label }: CustomTooltipProps) {
 function PieTooltip({ active, payload }: { active?: boolean; payload?: Array<{ name: string; value: number }> }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-card border border-border rounded-xl px-4 py-2 shadow-xl text-sm">
+    <div className="bg-card border border-border rounded-xl px-4 py-2 text-sm">
       <p className="font-semibold text-foreground">{payload[0].name}</p>
       <p className="text-mark font-display font-bold">{formatCurrency(payload[0].value)}</p>
     </div>
@@ -177,13 +177,13 @@ export default function Analytics() {
         <Skeleton className="h-10 w-56 mb-2" />
         <Skeleton className="h-5 w-72 mb-8" />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}
+          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <Skeleton className="h-80 rounded-2xl lg:col-span-2" />
-          <Skeleton className="h-80 rounded-2xl" />
+          <Skeleton className="h-80 rounded-xl lg:col-span-2" />
+          <Skeleton className="h-80 rounded-xl" />
         </div>
-        <Skeleton className="h-64 rounded-2xl mt-6" />
+        <Skeleton className="h-64 rounded-xl mt-6" />
       </Layout>
     );
   }
@@ -206,10 +206,10 @@ export default function Analytics() {
   }
 
   const summaryCards = [
-    { label: "Total Spent", value: formatCurrency(totalSpent), icon: DollarSign, sub: "All time", color: "text-mark", bg: "bg-primary/10" },
-    { label: "This Year", value: formatCurrency(totalThisYear), icon: Calendar, sub: String(thisYear), color: "text-mark", bg: "bg-now" },
-    { label: "Monthly Average", value: formatCurrency(avgMonthly), icon: TrendingUp, sub: "Last 6 months", color: "text-emerald-500", bg: "bg-emerald-500/10" },
-    { label: "Top Bill", value: topBillName, icon: Award, sub: topBillAmount > 0 ? formatCurrency(topBillAmount) + " total" : "No data", color: "text-amber-500", bg: "bg-amber-500/10" },
+    { label: "Total Spent", value: formatCurrency(totalSpent), icon: CurrencyDollar, sub: "All time", color: "text-mark", bg: "bg-primary/10" },
+    { label: "This Year", value: formatCurrency(totalThisYear), icon: CalendarBlank, sub: String(thisYear), color: "text-mark", bg: "bg-now" },
+    { label: "Monthly Average", value: formatCurrency(avgMonthly), icon: TrendUp, sub: "Last 6 months", color: "text-emerald-500", bg: "bg-emerald-500/10" },
+    { label: "Top Bill", value: topBillName, icon: Medal, sub: topBillAmount > 0 ? formatCurrency(topBillAmount) + " total" : "No data", color: "text-amber-500", bg: "bg-amber-500/10" },
   ];
 
   return (
@@ -230,7 +230,7 @@ export default function Analytics() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           {summaryCards.map((card, i) => (
             <motion.div key={card.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07 }}>
-              <Card className="bg-card border-border hover:shadow-md transition-shadow">
+              <Card className="bg-card border-border transition-shadow">
                 <CardContent className="p-5">
                   <div className={`w-10 h-10 rounded-xl ${card.bg} flex items-center justify-center mb-3`}>
                     <card.icon className={`w-5 h-5 ${card.color}`} />
@@ -367,7 +367,7 @@ export default function Analytics() {
                                       title="Remove limit"
                                       aria-label={`Remove ${category} limit`}
                                     >
-                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <Trash className="w-3.5 h-3.5" />
                                     </button>
                                   )}
                                   <button type="button" onClick={() => setEditingCategory(null)} className={clsx(ICON_BTN, "text-muted-foreground")} title="Cancel" aria-label="Cancel editing limit">
@@ -392,7 +392,7 @@ export default function Analytics() {
                                     aria-label={`${limit !== null ? "Edit" : "Set"} ${category} limit`}
                                     data-testid={`button-budget-edit-${category}`}
                                   >
-                                    {limit !== null ? <Pencil className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                                    {limit !== null ? <PencilSimple className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
                                   </button>
                                 </>
                               )}
@@ -512,7 +512,7 @@ export default function Analytics() {
                         }}
                         data-testid={`button-reopen-bill-${bill.id}`}
                       >
-                        <RotateCcw className="w-3.5 h-3.5" />
+                        <ArrowCounterClockwise className="w-3.5 h-3.5" />
                         Reopen
                       </Button>
                     </div>

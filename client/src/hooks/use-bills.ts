@@ -142,7 +142,7 @@ export function useReopenBill() {
     onSuccess: (bill) => {
       queryClient.invalidateQueries({ queryKey: [api.bills.list.path] });
       queryClient.invalidateQueries({ queryKey: [api.payments.list.path] });
-      toast({ title: "Bill Reopened", description: `${bill.name} is back on the dashboard with its next cycle queued.` });
+      toast({ title: "Bill Reopened", description: `${bill.name} is active again with its next cycle queued.` });
     },
     onError: (err: Error) => {
       toast({ title: "Couldn't reopen bill", description: err.message, variant: "destructive" });

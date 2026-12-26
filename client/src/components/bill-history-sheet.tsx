@@ -29,7 +29,7 @@ import { format, parseISO } from "date-fns";
 import { formatCurrency } from "@/lib/utils";
 import { AUTO_BADGE, STATUS_BADGE } from "@/lib/status-style";
 import { describeFrequency } from "@shared/date-utils";
-import { CalendarCheck2, TrendingUp, Receipt, Clock } from "lucide-react";
+import { CalendarCheck, TrendUp, Receipt, Clock } from "@phosphor-icons/react";
 import {
   AreaChart,
   Area,
@@ -169,14 +169,14 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
         <div className="grid grid-cols-3 divide-x divide-border border-b border-border">
           <div className="px-4 py-4 text-center">
             <div className="flex justify-center mb-1">
-              <CalendarCheck2 className="w-4 h-4 text-muted-foreground" />
+              <CalendarCheck className="w-4 h-4 text-muted-foreground" />
             </div>
             <p className="text-xl font-display font-bold text-foreground">{paidPayments.length}</p>
             <p className="text-xs text-muted-foreground mt-0.5">Payments</p>
           </div>
           <div className="px-4 py-4 text-center">
             <div className="flex justify-center mb-1">
-              <TrendingUp className="w-4 h-4 text-muted-foreground" />
+              <TrendUp className="w-4 h-4 text-muted-foreground" />
             </div>
             <p className="text-xl font-display font-bold text-foreground">{formatCurrency(totalPaid)}</p>
             <p className="text-xs text-muted-foreground mt-0.5">Total Paid</p>

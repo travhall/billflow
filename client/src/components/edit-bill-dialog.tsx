@@ -10,7 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
-import { Pencil } from "lucide-react";
+import { PencilSimple } from "@phosphor-icons/react";
 import { getNotificationPermission } from "@/lib/notifications";
 import { BillFormFields, normalizeScheduleFields } from "@/components/bill-form-fields";
 
@@ -72,7 +72,7 @@ export function EditBillDialog({ bill, trigger, currentPaidPayment }: EditBillDi
       <SheetTrigger asChild>
         {trigger || (
           <Button variant="ghost" size="icon" className="h-8 w-8 coarse:h-11 coarse:w-11" aria-label={`Edit ${bill.name}`}>
-            <Pencil className="h-4 w-4" />
+            <PencilSimple className="h-4 w-4" />
           </Button>
         )}
       </SheetTrigger>

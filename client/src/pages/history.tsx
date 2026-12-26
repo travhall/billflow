@@ -18,7 +18,7 @@ import { clsx } from "clsx";
 import { formatCurrency } from "@/lib/utils";
 import { STATUS_BADGE } from "@/lib/status-style";
 import { parseCalendarDate } from "@/lib/calendar-date";
-import { Download } from "lucide-react";
+import { DownloadSimple } from "@phosphor-icons/react";
 import type { Payment, Bill } from "@shared/schema";
 
 function exportToCSV(payments: Payment[], billMap: Map<number, Bill>) {
@@ -99,13 +99,13 @@ export default function History() {
               onClick={() => exportToCSV(paidPayments, billMap)}
               data-testid="button-export-csv"
             >
-              <Download className="w-4 h-4" />
+              <DownloadSimple className="w-4 h-4" />
               Export CSV
             </Button>
           )}
         </div>
 
-        <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
+        <div className="bg-card rounded-xl border border-border overflow-hidden">
           <Table>
             <TableHeader className="bg-muted/40">
               <TableRow>
