@@ -195,7 +195,12 @@ export class DatabaseStorage implements IStorage {
     const relevantBills = await db.select().from(bills).where(inArray(bills.id, billIds));
     const billsById = new Map(relevantBills.map((b) => [b.id, b]));
 
-    const autoPayPayments = overduePending.filter((p) => billsById.get(p.billId)?.isAutoPay);
+    // Archived bills can still hold an unpaid row from before archiving
+    // removed it; paying those would record charges that never happened.
+    const autoPayPayments = overduePending.filter((p) => {
+      const bill = billsById.get(p.billId);
+      return bill?.isAutoPay && !bill.archived;
+    });
 
     if (autoPayPayments.length === 0) return;
 

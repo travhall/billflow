@@ -369,6 +369,15 @@ describe("bills with no payment rows yet", () => {
     expect(summarize(await allPayments(bill.id))).toEqual([[9, "paid"], [10, "pending"]]);
   });
 
+  it("processAutoPay leaves an archived bill's leftover unpaid payment alone", async () => {
+    const bill = await createBill({ isAutoPay: true, archived: true });
+    await createPayment(bill.id, SEP);
+
+    await storage.processAutoPay();
+
+    expect(summarize(await allPayments(bill.id))).toEqual([[9, "pending"]]);
+  });
+
   it("processAutoPay leaves non-Auto-Pay and archived bills without payment rows alone", async () => {
     const manual = await createBill({ isAutoPay: false, dueDay: 25 });
     const archived = await createBill({ isAutoPay: true, dueDay: 25, archived: true });
