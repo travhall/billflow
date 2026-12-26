@@ -12,7 +12,7 @@ import { MotionConfig } from "framer-motion";
 import { checkAndSendReminders, checkBudgetOverages } from "@/lib/notifications";
 import type { Bill, Payment, CategoryBudget } from "@shared/schema";
 
-const Dashboard = lazy(() => import("@/pages/dashboard"));
+const Summary = lazy(() => import("@/pages/summary"));
 const History = lazy(() => import("@/pages/history"));
 const Upcoming = lazy(() => import("@/pages/upcoming"));
 const Analytics = lazy(() => import("@/pages/analytics"));
@@ -39,7 +39,7 @@ function Router() {
   return (
     <Suspense fallback={<div className="p-8 text-center text-muted-foreground">Loading…</div>}>
       <Switch>
-        <Route path="/" component={Dashboard} />
+        <Route path="/" component={Summary} />
         <Route path="/year" component={Upcoming} />
         <Route path="/history" component={History} />
         <Route path="/upcoming" component={Upcoming} />

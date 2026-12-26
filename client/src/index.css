@@ -36,6 +36,11 @@
   
   --radius: 0.75rem;
 
+  /* Button edges read these; unset, they fall back to the text color. */
+  --button-outline: hsl(var(--input));
+  --primary-border: hsl(var(--primary));
+  --secondary-border: hsl(var(--border));
+
   --card: 0 0% 100%;
   --card-foreground: 222 12.5% 15.7%;
   --popover: 0 0% 100%;

@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { useBills } from "@/hooks/use-bills";
 import { usePayments } from "@/hooks/use-payments";
-import { usePaySchedule, useUpsertPaySchedule } from "@/hooks/use-pay-schedule";
+import { usePaySchedule } from "@/hooks/use-pay-schedule";
+import { PayScheduleForm } from "@/components/pay-schedule-sheet";
+import { describeSchedule, toScheduleInput } from "@/lib/pay-schedule";
 import { Layout } from "@/components/layout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { clsx } from "clsx";
@@ -27,8 +27,8 @@ import {
   parseISO,
   format,
 } from "date-fns";
-import { type Bill, type Payment, type PaySchedule } from "@shared/schema";
-import { getDueDateForMonth, getPaydaysInMonth, type PayScheduleInput } from "@shared/date-utils";
+import { type Bill, type Payment } from "@shared/schema";
+import { getDueDateForMonth, getPaydaysInMonth } from "@shared/date-utils";
 import { getCategoryColor } from "@/lib/category-colors";
 import { formatCurrency } from "@/lib/utils";
 import { STATUS_BADGE } from "@/lib/status-style";
@@ -41,106 +41,7 @@ function getMonthDueDate(bill: Bill, monthDate: Date): Date | null {
   return getDueDateForMonth(bill, monthDate);
 }
 
-function toScheduleInput(schedule: PaySchedule): PayScheduleInput {
-  if (schedule.type === "monthly") {
-    return { type: "monthly", daysOfMonth: schedule.daysOfMonth ?? [] };
-  }
-  return {
-    type: "interval",
-    anchorDate: parseISO(schedule.anchorDate as unknown as string),
-    intervalDays: schedule.intervalDays ?? 14,
-  };
-}
-
-function ordinal(n: number): string {
-  const suffix = ["th", "st", "nd", "rd"][n % 10 > 3 || [11, 12, 13].includes(n % 100) ? 0 : n % 10];
-  return `${n}${suffix}`;
-}
-
-function describeSchedule(schedule: PaySchedule): string {
-  if (schedule.type === "monthly") {
-    return `Every ${(schedule.daysOfMonth ?? []).map(ordinal).join(" and ")} of the month`;
-  }
-  const anchor = format(parseISO(schedule.anchorDate as unknown as string), "MMM d");
-  return `Every ${schedule.intervalDays} days, starting ${anchor}`;
-}
-
 type DayBill = { bill: Bill; amount: string; status: "paid" | "overdue" | "pending" };
-
-function PayScheduleForm({
-  initial,
-  onDone,
-}: {
-  initial?: PaySchedule;
-  onDone: () => void;
-}) {
-  const [type, setType] = useState<"interval" | "monthly">(initial?.type ?? "interval");
-  const [anchorDate, setAnchorDate] = useState(
-    initial?.type === "interval" && initial.anchorDate
-      ? format(parseISO(initial.anchorDate as unknown as string), "yyyy-MM-dd")
-      : format(new Date(), "yyyy-MM-dd")
-  );
-  const [intervalDays, setIntervalDays] = useState(String(initial?.type === "interval" ? initial.intervalDays ?? 14 : 14));
-  const [daysOfMonth, setDaysOfMonth] = useState(
-    initial?.type === "monthly" ? (initial.daysOfMonth ?? []).join(", ") : "1, 15"
-  );
-  const upsert = useUpsertPaySchedule();
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (type === "interval") {
-      const interval = Number(intervalDays);
-      if (!anchorDate || !Number.isFinite(interval) || interval <= 0) return;
-      upsert.mutate(
-        { type: "interval", anchorDate: new Date(`${anchorDate}T00:00:00`), intervalDays: Math.round(interval) },
-        { onSuccess: onDone }
-      );
-    } else {
-      const days = daysOfMonth
-        .split(",")
-        .map((d) => Number(d.trim()))
-        .filter((d) => Number.isFinite(d) && d >= 1 && d <= 31);
-      if (days.length === 0) return;
-      upsert.mutate({ type: "monthly", daysOfMonth: days }, { onSuccess: onDone });
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="flex gap-1.5">
-        <Button type="button" size="sm" variant={type === "interval" ? "default" : "outline"} onClick={() => setType("interval")}>
-          Every N days
-        </Button>
-        <Button type="button" size="sm" variant={type === "monthly" ? "default" : "outline"} onClick={() => setType("monthly")}>
-          Fixed day(s) of month
-        </Button>
-      </div>
-
-      {type === "interval" ? (
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="space-y-1">
-            <Label htmlFor="anchor-date" className="text-xs">A confirmed payday</Label>
-            <Input id="anchor-date" type="date" value={anchorDate} onChange={(e) => setAnchorDate(e.target.value)} className="w-40 h-8" required />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="interval-days" className="text-xs">Days between paydays</Label>
-            <Input id="interval-days" type="number" min={1} step={1} value={intervalDays} onChange={(e) => setIntervalDays(e.target.value)} className="w-28 h-8" required />
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-1">
-          <Label htmlFor="days-of-month" className="text-xs">Day(s) of the month (comma-separated)</Label>
-          <Input id="days-of-month" type="text" placeholder="1, 15" value={daysOfMonth} onChange={(e) => setDaysOfMonth(e.target.value)} className="w-40 h-8" required />
-        </div>
-      )}
-
-      <div className="flex justify-end gap-2 pt-2">
-        <Button type="button" variant="outline" onClick={onDone}>Cancel</Button>
-        <Button type="submit" disabled={upsert.isPending}>{upsert.isPending ? "Saving…" : "Save"}</Button>
-      </div>
-    </form>
-  );
-}
 
 export default function CalendarPage() {
   const { data: bills, isLoading: billsLoading } = useBills();
