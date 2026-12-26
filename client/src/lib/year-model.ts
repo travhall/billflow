@@ -159,25 +159,31 @@ export function withPaydays(rows: MonthRow[], paydays: Date[], from: Date): Comi
   return items.concat(pending.map(date => ({ kind: "payday" as const, date })));
 }
 
+export type NextDue = { dueDate: Date; amount: string; paymentId?: number };
+
+/** What a bill owes next: its earliest unpaid payment, else its next unpaid occurrence. */
+export function nextDue(bill: Bill, payments: Payment[], today: Date): NextDue | null {
+  const own = payments.filter(p => p.billId === bill.id);
+  const unpaid = own.filter(p => !isPaid(p))
+    .map(p => ({ dueDate: toDate(p.dueDate), amount: p.amount, paymentId: p.id }))
+    .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime())[0];
+  if (unpaid) return unpaid;
+
+  const paidMonths = new Set(own.map(p => monthKey(toDate(p.dueDate))));
+  let dueDate = getNextOccurrenceDueDate(bill, today);
+  while (dueDate && (dueDate < startOfDay(today) || paidMonths.has(monthKey(dueDate)))) {
+    dueDate = getNextCycleDueDate(dueDate, bill.frequency, bill.intervalYears, bill.intervalMonths);
+  }
+  return dueDate ? { dueDate, amount: bill.defaultAmount, paymentId: undefined } : null;
+}
+
 /** The next time each yearly or periodic bill comes due, soonest first. */
 export function yearlyAhead(bills: Bill[], payments: Payment[], today: Date): YearlyBill[] {
   const ahead: YearlyBill[] = [];
   for (const bill of bills) {
     if (bill.archived || isEveryMonth(bill)) continue;
-    const own = payments.filter(p => p.billId === bill.id);
-    const next = own.filter(p => !isPaid(p)).map(p => ({ bill, dueDate: toDate(p.dueDate), amount: p.amount }))
-      .sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime())[0];
-    if (next) {
-      ahead.push(next);
-      continue;
-    }
-
-    const paidMonths = new Set(own.map(p => monthKey(toDate(p.dueDate))));
-    let dueDate = getNextOccurrenceDueDate(bill, today);
-    while (dueDate && (dueDate < startOfDay(today) || paidMonths.has(monthKey(dueDate)))) {
-      dueDate = getNextCycleDueDate(dueDate, bill.frequency, bill.intervalYears, bill.intervalMonths);
-    }
-    if (dueDate) ahead.push({ bill, dueDate, amount: bill.defaultAmount });
+    const next = nextDue(bill, payments, today);
+    if (next) ahead.push({ bill, dueDate: next.dueDate, amount: next.amount });
   }
   return ahead.sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime());
 }

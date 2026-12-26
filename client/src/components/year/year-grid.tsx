@@ -15,7 +15,7 @@ interface YearGridProps {
   current: string;
   rows: MonthRow[];
   schedule: PaySchedule | null | undefined;
-  onPay: (row: MonthRow) => void;
+  onPay: (row: MonthRow, anchor: HTMLElement) => void;
   onOpen: (bill: Bill) => void;
 }
 
@@ -56,7 +56,7 @@ function Cell({ items, max, onPay, onOpen }: { items: MonthRow[]; max: number } 
       data-cell
       title={detail}
       aria-label={`${payable ? "Pay " : ""}${lead.bill.name}: ${detail}`}
-      onClick={() => (payable ? onPay(payable) : onOpen(lead.bill))}
+      onClick={event => (payable ? onPay(payable, event.currentTarget) : onOpen(lead.bill))}
       className={clsx(
         "flex h-6 w-full items-center justify-end whitespace-nowrap rounded px-1.5 font-mono text-xs tabular-nums hover:outline hover:outline-2 hover:outline-ring coarse:h-11",
         CELL_STYLE[lead.state],

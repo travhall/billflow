@@ -100,7 +100,7 @@ export function useDeleteBill() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.bills.list.path] });
       queryClient.invalidateQueries({ queryKey: [api.payments.list.path] });
-      toast({ title: "Bill Archived", description: "It's hidden from the dashboard; its payment history is kept." });
+      toast({ title: "Bill Archived", description: "It's hidden from Summary and Year; its payment history is kept." });
     },
     onError: (err: Error) => {
       toast({ title: "Couldn't archive bill", description: err.message, variant: "destructive" });

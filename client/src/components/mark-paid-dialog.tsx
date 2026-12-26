@@ -2,6 +2,11 @@ import { create } from "zustand";
 import { type Bill, type Payment } from "@shared/schema";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import { ToastAction } from "@/components/ui/toast";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { canOfferUndo, undoPayment } from "@/lib/undo-payment";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -19,7 +24,9 @@ interface MarkPaidState {
   bill: Bill | null;
   dueDate: Date | null;
   paymentId: number | undefined;
-  openDialog: (bill: Bill, dueDate: Date, paymentId?: number) => void;
+  /** The button that asked, so wide screens can open beside it. */
+  anchor: HTMLElement | null;
+  openDialog: (bill: Bill, dueDate: Date, paymentId?: number, anchor?: HTMLElement) => void;
   closeDialog: () => void;
 }
 
@@ -28,12 +35,14 @@ export const useMarkPaidDialog = create<MarkPaidState>((set) => ({
   bill: null,
   dueDate: null,
   paymentId: undefined,
-  openDialog: (bill, dueDate, paymentId) => set({ isOpen: true, bill, dueDate, paymentId }),
-  closeDialog: () => set({ isOpen: false, bill: null, dueDate: null, paymentId: undefined }),
+  anchor: null,
+  openDialog: (bill, dueDate, paymentId, anchor) => set({ isOpen: true, bill, dueDate, paymentId, anchor: anchor ?? null }),
+  closeDialog: () => set({ isOpen: false, bill: null, dueDate: null, paymentId: undefined, anchor: null }),
 }));
 
 export function MarkPaidDialog() {
-  const { isOpen, bill, dueDate, paymentId, closeDialog } = useMarkPaidDialog();
+  const { isOpen, bill, dueDate, paymentId, anchor, closeDialog } = useMarkPaidDialog();
+  const wide = useMediaQuery("(min-width: 640px)");
   const { toast } = useToast();
 
   const [amount, setAmount] = useState("");
@@ -149,11 +158,26 @@ export function MarkPaidDialog() {
       }
 
       queryClient.invalidateQueries({ queryKey: [api.payments.list.path] });
+
+      const original = previousPayments?.find((p) => p.id === paymentId);
+      const undoable = paymentId && original && canOfferUndo(bill, previousPayments!, paymentId, afterPay);
       toast({
         title: "Payment Recorded",
         description: resetCycle
           ? "Bill marked as paid and reset for next cycle."
           : "The bill has been marked as paid.",
+        action: undoable ? (
+          <ToastAction
+            altText={`Undo the ${bill.name} payment`}
+            onClick={() => {
+              undoPayment(paymentId, { amount: original.amount, confirmationNumber: original.confirmationNumber })
+                .catch((err: Error) => toast({ title: "Couldn't undo", description: err.message, variant: "destructive" }))
+                .finally(() => queryClient.invalidateQueries({ queryKey: [api.payments.list.path] }));
+            }}
+          >
+            Undo
+          </ToastAction>
+        ) : undefined,
       });
       closeDialog();
     } catch (err) {
@@ -173,16 +197,11 @@ export function MarkPaidDialog() {
     }
   };
 
-  return (
-    <Dialog open={isOpen} onOpenChange={closeDialog}>
-      <DialogContent className="sm:max-w-[425px] bg-card rounded-2xl shadow-2xl border border-border">
-        <DialogHeader>
-          <DialogTitle className="font-display text-xl">Mark as Paid</DialogTitle>
-          <DialogDescription>
-            Confirm payment details for <strong>{bill.name}</strong> due on {format(dueDate, "MMMM do")}.
-          </DialogDescription>
-        </DialogHeader>
-
+  const title = "Mark as Paid";
+  const summary = (
+    <>Confirm payment details for <strong>{bill.name}</strong> due on {format(dueDate, "MMMM do")}.</>
+  );
+  const form = (
         <form onSubmit={handleSubmit} className="space-y-4 mt-2">
           <div className="space-y-2">
             <Label htmlFor="amount">Amount Paid</Label>
@@ -268,6 +287,49 @@ export function MarkPaidDialog() {
             </Button>
           </div>
         </form>
+  );
+  const onOpenChange = (open: boolean) => { if (!open) closeDialog(); };
+
+  if (!wide) {
+    return (
+      <Drawer open={isOpen} onOpenChange={onOpenChange}>
+        <DrawerContent className="max-h-[92dvh]">
+          <DrawerHeader className="text-left">
+            <DrawerTitle>{title}</DrawerTitle>
+            <DrawerDescription>{summary}</DrawerDescription>
+          </DrawerHeader>
+          <div className="overflow-y-auto px-4 pb-6">{form}</div>
+        </DrawerContent>
+      </Drawer>
+    );
+  }
+
+  if (anchor?.isConnected) {
+    return (
+      <Popover open={isOpen} onOpenChange={onOpenChange} modal>
+        <PopoverAnchor virtualRef={{ current: anchor }} />
+        <PopoverContent
+          side="left"
+          collisionPadding={8}
+          aria-label={`${title}: ${bill.name}`}
+          className="max-h-[var(--radix-popover-content-available-height)] w-[380px] overflow-y-auto rounded-xl"
+        >
+          <p className="font-bold">{title}</p>
+          <p className="text-sm text-muted-foreground">{summary}</p>
+          {form}
+        </PopoverContent>
+      </Popover>
+    );
+  }
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-xl bg-card sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{summary}</DialogDescription>
+        </DialogHeader>
+        {form}
       </DialogContent>
     </Dialog>
   );

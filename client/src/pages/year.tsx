@@ -89,7 +89,7 @@ export default function Year() {
         current={current}
         rows={rows}
         schedule={schedule}
-        onPay={row => openPay(row.bill, row.dueDate, row.paymentId)}
+        onPay={(row, anchor) => openPay(row.bill, row.dueDate, row.paymentId, anchor)}
         onOpen={setHistoryBill}
       />
 
@@ -103,7 +103,10 @@ export default function Year() {
         <li>Small numbers are paydays, bold when a month has an extra one</li>
       </ul>
 
-      <BillHistorySheet bill={historyBill} payments={payments} open={historyBill !== null} onClose={() => setHistoryBill(null)} />
+      <BillHistorySheet
+        bill={bills.find(b => b.id === historyBill?.id) ?? null}
+        payments={payments}
+        open={historyBill !== null} onClose={() => setHistoryBill(null)} />
     </Layout>
   );
 }

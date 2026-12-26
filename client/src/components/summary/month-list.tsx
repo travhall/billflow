@@ -10,7 +10,7 @@ import type { ComingUpItem, MonthRow } from "@/lib/year-model";
 
 interface RowActions {
   today: Date;
-  onPay: (row: MonthRow) => void;
+  onPay: (row: MonthRow, anchor: HTMLElement) => void;
   onOpen: (row: MonthRow) => void;
 }
 
@@ -56,7 +56,7 @@ function BillRow({ row, primary, today, onPay, onOpen }: RowActions & { row: Mon
             size="sm"
             variant={primary ? "default" : "outline"}
             className="min-h-7 h-7 px-2.5 coarse:h-11"
-            onClick={() => onPay(row)}
+            onClick={event => onPay(row, event.currentTarget)}
             aria-label={`Pay ${row.bill.name}`}
           >
             Pay

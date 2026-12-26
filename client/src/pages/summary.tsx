@@ -114,7 +114,7 @@ export default function Summary() {
   const yearly = yearlyAhead(bills, payments, today);
   const actions = {
     today,
-    onPay: (row: MonthRow) => openPay(row.bill, row.dueDate, row.paymentId),
+    onPay: (row: MonthRow, anchor: HTMLElement) => openPay(row.bill, row.dueDate, row.paymentId, anchor),
     onOpen: (row: MonthRow) => setHistoryBill(row.bill),
   };
 
@@ -149,7 +149,10 @@ export default function Summary() {
         {yearly.length > 0 && <YearlyAhead bills={yearly} setAside={setAsidePerMonth(bills)} onOpen={setHistoryBill} />}
       </div>
 
-      <BillHistorySheet bill={historyBill} payments={payments} open={historyBill !== null} onClose={() => setHistoryBill(null)} />
+      <BillHistorySheet
+        bill={bills.find(b => b.id === historyBill?.id) ?? null}
+        payments={payments}
+        open={historyBill !== null} onClose={() => setHistoryBill(null)} />
       <PayScheduleSheet open={scheduleOpen} onOpenChange={setScheduleOpen} />
     </Layout>
   );

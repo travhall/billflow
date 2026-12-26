@@ -1,7 +1,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertBillSchema, type CreateBillRequest } from "@shared/schema";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { useCreateBill } from "@/hooks/use-bills";
@@ -67,12 +67,12 @@ export function CreateBillDialog() {
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={(o) => o ? openDialog() : closeDialog()}>
-      <DialogContent className="sm:max-w-[500px] bg-card p-0 overflow-hidden border border-border shadow-2xl rounded-2xl">
-        <div className="bg-muted/40 p-6 border-b border-border">
-          <DialogTitle className="text-xl font-display font-bold text-foreground">Add New Bill</DialogTitle>
-          <p className="text-sm text-muted-foreground mt-1">Set up a recurring bill to track.</p>
-        </div>
+    <Sheet open={isOpen} onOpenChange={(o) => o ? openDialog() : closeDialog()}>
+      <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-[480px]">
+        <SheetHeader className="border-b border-border p-6 text-left">
+          <SheetTitle className="text-xl font-bold">Add bill</SheetTitle>
+          <SheetDescription>Set up a recurring bill to track.</SheetDescription>
+        </SheetHeader>
 
         <div className="p-6">
           <Form {...form}>
@@ -91,7 +91,7 @@ export function CreateBillDialog() {
             </form>
           </Form>
         </div>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }

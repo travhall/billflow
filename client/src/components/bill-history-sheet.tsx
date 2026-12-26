@@ -7,6 +7,23 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { EditBillDialog } from "@/components/edit-bill-dialog";
+import { useMarkPaidDialog } from "@/components/mark-paid-dialog";
+import { useDeleteBill } from "@/hooks/use-bills";
+import { useRevertPayment } from "@/hooks/use-payments";
+import { nextDue } from "@/lib/year-model";
 import { clsx } from "clsx";
 import { format, parseISO } from "date-fns";
 import { formatCurrency } from "@/lib/utils";
@@ -38,6 +55,9 @@ function TrendTooltip({ active, payload }: { active?: boolean; payload?: Array<{
 }
 
 export function BillHistorySheet({ bill, payments, open, onClose }: BillHistorySheetProps) {
+  const openPay = useMarkPaidDialog((s) => s.openDialog);
+  const deleteBill = useDeleteBill();
+  const revert = useRevertPayment();
   if (!bill) return null;
 
   const billPayments = payments
@@ -48,6 +68,9 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
   const totalPaid = paidPayments.reduce((sum, p) => sum + Number(p.amount), 0);
   const avgAmount = paidPayments.length > 0 ? totalPaid / paidPayments.length : Number(bill.defaultAmount);
   const lastPaid = paidPayments[0];
+  const next = bill.archived ? null : nextDue(bill, payments, new Date());
+  // Revert is refused for Auto Pay bills, so don't offer it.
+  const undoId = !bill.archived && !bill.isAutoPay ? lastPaid?.id : undefined;
 
   // Spending trend: paid payments sorted oldest → newest
   const trendData = [...paidPayments]
@@ -94,6 +117,54 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
           </div>
         </SheetHeader>
 
+        {!bill.archived && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-border px-6 py-3">
+            {next && (
+              <Button
+                size="sm"
+                className="coarse:h-11"
+                onClick={() => {
+                  onClose();
+                  openPay(bill, next.dueDate, next.paymentId);
+                }}
+              >
+                Pay {format(next.dueDate, "MMM d")} · {formatCurrency(next.amount)}
+              </Button>
+            )}
+            <EditBillDialog
+              bill={bill}
+              currentPaidPayment={
+                lastPaid
+                  ? { id: lastPaid.id, amount: lastPaid.amount, dueDate: parseISO(lastPaid.dueDate as unknown as string) }
+                  : null
+              }
+              trigger={<Button size="sm" variant="outline" className="coarse:h-11">Edit</Button>}
+            />
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button size="sm" variant="ghost" className="ml-auto coarse:h-11">Archive</Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent className="border-border bg-card">
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Archive Bill</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Archive "{bill.name}"? It'll be hidden from Summary and Year and stop generating new payments, but its payment history stays intact and stays visible in History.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel className="border-border bg-background">Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    onClick={() => deleteBill.mutate(bill.id, { onSuccess: onClose })}
+                  >
+                    Archive
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+        )}
+
         {/* Stats */}
         <div className="grid grid-cols-3 divide-x divide-border border-b border-border">
           <div className="px-4 py-4 text-center">
@@ -122,9 +193,9 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
         <div className="flex-1 overflow-y-auto">
           {/* Last paid callout */}
           {lastPaid && lastPaid.paidDate && (
-            <div className="mx-6 mt-4 px-4 py-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20 flex items-center gap-3">
-              <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-              <p className="text-sm text-emerald-700 dark:text-emerald-400">
+            <div className="mx-6 mt-4 px-4 py-3 rounded-xl bg-muted border border-border flex items-center gap-3">
+              <div className="w-2 h-2 rounded-full bg-paid shrink-0" />
+              <p className="text-sm text-foreground">
                 Last paid on{" "}
                 <span className="font-semibold">
                   {format(parseISO(lastPaid.paidDate as unknown as string), "MMMM d, yyyy")}
@@ -143,7 +214,7 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
                 {trendDirection !== 0 && (
                   <span className={clsx(
                     "text-xs font-semibold",
-                    trendDirection > 0 ? "text-rose-700 dark:text-rose-400" : "text-emerald-700 dark:text-emerald-400"
+                    "text-muted-foreground"
                   )}>
                     {trendDirection > 0 ? "↑" : "↓"} {formatCurrency(Math.abs(trendDirection))}
                   </span>
@@ -201,8 +272,8 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
                   <div key={payment.id} className="py-3.5 flex items-center gap-4">
                     <div className={clsx(
                       "w-2 h-2 rounded-full shrink-0",
-                      payment.status === "paid" ? "bg-emerald-500" :
-                      payment.status === "overdue" ? "bg-rose-500" : "bg-amber-500"
+                      payment.status === "paid" ? "bg-paid" :
+                      payment.status === "overdue" ? "bg-due" : "bg-sel"
                     )} />
 
                     <div className="flex-1 min-w-0">
@@ -216,6 +287,16 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
                           ? "Overdue"
                           : "Pending"}
                       </p>
+                      {payment.id === undoId && (
+                        <button
+                          type="button"
+                          onClick={() => revert.mutate(payment.id)}
+                          disabled={revert.isPending}
+                          className="mt-1 text-xs font-semibold text-mark underline-offset-2 hover:underline coarse:min-h-11"
+                        >
+                          Undo payment
+                        </button>
+                      )}
                     </div>
 
                     <div className="text-right shrink-0">

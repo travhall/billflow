@@ -7,13 +7,7 @@ import { updatePaymentRequest } from "@/hooks/use-payments";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Pencil } from "lucide-react";
@@ -74,18 +68,18 @@ export function EditBillDialog({ bill, trigger, currentPaidPayment }: EditBillDi
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
         {trigger || (
           <Button variant="ghost" size="icon" className="h-8 w-8 coarse:h-11 coarse:w-11" aria-label={`Edit ${bill.name}`}>
             <Pencil className="h-4 w-4" />
           </Button>
         )}
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Edit Bill</DialogTitle>
-        </DialogHeader>
+      </SheetTrigger>
+      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-[480px]">
+        <SheetHeader className="mb-5 text-left">
+          <SheetTitle>Edit bill</SheetTitle>
+        </SheetHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <BillFormFields
@@ -102,7 +96,7 @@ export function EditBillDialog({ bill, trigger, currentPaidPayment }: EditBillDi
             </Button>
           </form>
         </Form>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }

@@ -5,6 +5,7 @@ import {
   buildRows,
   comingUp,
   monthSummary,
+  nextDue,
   setAsidePerMonth,
   windowMonths,
   withPaydays,
@@ -245,5 +246,17 @@ describe("setAsidePerMonth", () => {
       bill({ id: 5, frequency: "yearly", dueMonth: 3, defaultAmount: "999", archived: true }),
     ];
     expect(setAsidePerMonth(bills)).toBe(120);
+  });
+});
+
+describe("nextDue", () => {
+  it("prefers the earliest unpaid payment", () => {
+    const next = nextDue(bill(), [pay("2030-08-01", { id: 2 }), pay("2030-07-01", { id: 3 })], today);
+    expect(next).toMatchObject({ paymentId: 3, amount: "100", dueDate: new Date(2030, 6, 1) });
+  });
+
+  it("falls back to the next occurrence that isn't paid", () => {
+    const next = nextDue(bill({ dueDay: 20 }), [paid("2030-06-20")], today);
+    expect(next).toMatchObject({ paymentId: undefined, dueDate: new Date(2030, 6, 20) });
   });
 });
