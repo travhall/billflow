@@ -3,6 +3,7 @@ import { api, buildUrl } from "@shared/routes";
 import { type InsertBill, type CreateBillRequest, type Bill, type Payment } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { toCalendarDateString } from "@/lib/calendar-date";
+import { refreshAfterCreate } from "@/lib/refresh-after-create";
 
 export function useBills() {
   return useQuery({
@@ -40,8 +41,9 @@ export function useCreateBill() {
       
       return api.bills.create.responses[201].parse(await res.json());
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [api.bills.list.path] });
+    // Awaited so the add sheet closes only once Pay can see the queued payment.
+    onSuccess: async () => {
+      await refreshAfterCreate(queryClient);
       toast({
         title: "Bill Created",
         description: "Your new bill has been successfully added.",

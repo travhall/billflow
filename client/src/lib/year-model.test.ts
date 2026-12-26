@@ -4,6 +4,7 @@ import type { Bill, Payment } from "@shared/schema";
 import {
   buildRows,
   comingUp,
+  monthHeadline,
   monthSummary,
   nextDue,
   setAsidePerMonth,
@@ -115,7 +116,7 @@ describe("buildRows", () => {
 
   it("lists and totals two payments of one bill in a month", () => {
     const rows = rowsFor([bill()], [paid("2030-06-01"), pay("2030-06-28", { id: 2, amount: "40" })]);
-    const june = monthSummary(rows, "2030-06");
+    const june = monthSummary(rows, "2030-06", today);
     expect(june.rows).toHaveLength(2);
     expect(june.total).toBe(140);
   });
@@ -124,7 +125,7 @@ describe("buildRows", () => {
 describe("monthSummary", () => {
   const two = [bill(), bill({ id: 2 })];
   const summary = (payments: Payment[], month = "2030-06") =>
-    monthSummary(rowsFor(two, payments), month);
+    monthSummary(rowsFor(two, payments), month, today);
 
   it("adds cents without drift", () => {
     expect(summary([paid("2030-06-01", { amount: "0.10" }), paid("2030-06-02", { id: 2, billId: 2, amount: "0.20" })]).total).toBe(0.3);
@@ -143,6 +144,7 @@ describe("monthSummary", () => {
     const june = monthSummary(
       rowsFor(bills, [paid("2030-06-01", { amount: "112.50" }), paid("2030-06-02", { id: 2, billId: 2, amount: "99" })]),
       "2030-06",
+      today,
     );
     expect(june.yearly).toBe(99);
     expect(june.variableDelta).toBe(12.5);
@@ -258,5 +260,53 @@ describe("nextDue", () => {
   it("falls back to the next occurrence that isn't paid", () => {
     const next = nextDue(bill({ dueDay: 20 }), [paid("2030-06-20")], today);
     expect(next).toMatchObject({ paymentId: undefined, dueDate: new Date(2030, 6, 20) });
+  });
+});
+
+describe("monthSummary carry-over and headline", () => {
+  const two = [bill(), bill({ id: 2 })];
+  const lateMay = [
+    pay("2030-05-01", { amount: "900" }),
+    paid("2030-06-01", { id: 2 }),
+    paid("2030-06-01", { id: 3, billId: 2 }),
+  ];
+  const summary = (payments: Payment[], month = "2030-06") =>
+    monthSummary(rowsFor(two, payments), month, today);
+
+  it("counts earlier overdue payments in the current month's amount left", () => {
+    expect(summary(lateMay)).toMatchObject({ unpaid: 900, carried: 900, paid: 200, total: 200, headline: "left" });
+    expect(monthHeadline(summary(lateMay), "June")).toBe("$900.00 left in June");
+  });
+
+  it("leaves other months alone", () => {
+    expect(summary(lateMay, "2030-07").carried).toBe(0);
+  });
+
+  it("is not 'nothing due' when only an older payment is owed", () => {
+    const onlyOld = monthSummary(rowsFor([bill({ frequency: "yearly", dueMonth: 3 })], [pay("2030-03-01")]), "2030-06", today);
+    expect(monthHeadline(onlyOld, "June")).toBe("$100.00 left in June");
+  });
+
+  it("says what is still expected, not the whole month", () => {
+    const july = summary([paid("2030-07-01", { amount: "300" })], "2030-07");
+    expect(monthHeadline(july, "July")).toBe("$100.00 expected in July");
+  });
+});
+
+describe("nextDue for a missed occurrence with no payment row", () => {
+  it("still offers this month's", () => {
+    // June 3 has passed by June 15.
+    const next = nextDue(bill({ dueDay: 3 }), [paid("2030-05-03")], today);
+    expect(next?.dueDate).toEqual(new Date(2030, 5, 3));
+  });
+
+  it("does the same for a yearly bill", () => {
+    const next = nextDue(bill({ frequency: "yearly", dueMonth: 6, dueDay: 3 }), [], today);
+    expect(next?.dueDate).toEqual(new Date(2030, 5, 3));
+  });
+
+  it("does not reach back to an earlier month", () => {
+    const next = nextDue(bill({ frequency: "yearly", dueMonth: 3 }), [], today);
+    expect(next?.dueDate).toEqual(new Date(2031, 2, 1));
   });
 });

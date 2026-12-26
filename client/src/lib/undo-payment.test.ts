@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Bill, Payment } from "@shared/schema";
-import { canOfferUndo, undoPayment } from "./undo-payment";
+import { canOfferUndo, undoPayment, undoToDefault } from "./undo-payment";
 
 const bill = (over: Partial<Bill> = {}) => ({ id: 1, isAutoPay: false, ...over }) as unknown as Bill;
 const pay = (over: Record<string, unknown> = {}) =>
@@ -58,6 +58,15 @@ describe("undoPayment", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(reply(true)).mockResolvedValue(reply(false)));
 
     await expect(undoPayment(7, { amount: "40", confirmationNumber: null })).rejects.toThrow("amount may need correcting");
+  });
+
+  it("undoes from the bill sheet back to the bill's usual amount", async () => {
+    const fetch = vi.fn().mockResolvedValue(reply(true));
+    vi.stubGlobal("fetch", fetch);
+
+    await undoToDefault(bill({ defaultAmount: "100" }), 7);
+
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ amount: "100", confirmationNumber: null });
   });
 
   it("changes nothing else when the revert is refused", async () => {

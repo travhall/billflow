@@ -36,3 +36,8 @@ export async function undoPayment(
     throw new Error("The payment was undone, but the amount may need correcting.");
   }
 }
+
+/** Undo from the bill sheet: a pending payment carries the bill's usual amount and no confirmation. */
+export function undoToDefault(bill: Bill, paymentId: number): Promise<void> {
+  return undoPayment(paymentId, { amount: bill.defaultAmount, confirmationNumber: null });
+}

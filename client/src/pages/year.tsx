@@ -69,16 +69,17 @@ export default function Year() {
   const months = windowMonths(today);
   const current = format(today, "yyyy-MM");
   const next = addMonths(startOfMonth(today), 1);
-  const thisMonth = monthSummary(rows, current);
-  const nextMonth = monthSummary(rows, format(next, "yyyy-MM"));
+  const thisMonth = monthSummary(rows, current, today);
+  const nextMonth = monthSummary(rows, format(next, "yyyy-MM"), today);
   const range = `${format(parseISO(`${months[0]}-01`), "MMM yyyy")} – ${format(parseISO(`${months[months.length - 1]}-01`), "MMM yyyy")}`;
 
   return (
     <Layout>
       <div>
-        <h1 className="text-[21px] font-bold leading-tight min-[520px]:text-2xl">{range}</h1>
+        <h1 tabIndex={-1} className="outline-none text-[21px] font-bold leading-tight min-[520px]:text-2xl">{range}</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          <b className="text-foreground">{formatCurrency(thisMonth.unpaid)}</b> left in {format(today, "MMMM")} ·{" "}
+          <b className="text-foreground">{formatCurrency(thisMonth.unpaid)}</b> left in {format(today, "MMMM")}
+          {thisMonth.carried > 0 && ` (${formatCurrency(thisMonth.carried)} overdue from earlier)`} ·{" "}
           <b className="text-foreground">{formatCurrency(nextMonth.unpaid)}</b> open in {format(next, "MMMM")} ·{" "}
           <b className="text-foreground">{formatCurrency(setAsidePerMonth(bills))}</b> a month covers yearly bills
         </p>

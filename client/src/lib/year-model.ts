@@ -4,6 +4,7 @@ import type { Bill, Payment } from "@shared/schema";
 import { DUE_SOON_DAYS } from "./bill-status";
 import { sumAmounts } from "./money";
 import { getBillsForMonth, MAX_PAY_AHEAD_MONTHS } from "./month-budget";
+import { formatCurrency } from "./utils";
 
 /**
  * The one month-by-month view of bills that Summary and Year both render.
@@ -36,6 +37,8 @@ export type MonthSummary = {
   total: number;
   paid: number;
   unpaid: number;
+  /** Overdue from earlier months, counted in the current month's `unpaid`. */
+  carried: number;
   yearly: number;
   /** How far paid variable bills came in above (+) or below (-) their usual amount. */
   variableDelta: number;
@@ -113,7 +116,10 @@ export function buildRows(bills: Bill[], payments: Payment[], today: Date): Mont
   return rows.sort((a, b) => a.dueDate.getTime() - b.dueDate.getTime() || a.bill.name.localeCompare(b.bill.name));
 }
 
-export function monthSummary(rows: MonthRow[], month: string): MonthSummary {
+export function monthSummary(rows: MonthRow[], month: string, today: Date): MonthSummary {
+  const current = monthKey(today);
+  // The same earlier rows comingUp() lists, so the headline can't contradict it.
+  const carried = month === current ? rows.filter(r => r.month < current && r.state === "overdue") : [];
   const inMonth = rows.filter(r => r.month === month);
   const paid = inMonth.filter(r => r.state === "paid");
   const unpaid = inMonth.filter(r => r.state !== "paid");
@@ -124,11 +130,19 @@ export function monthSummary(rows: MonthRow[], month: string): MonthSummary {
     rows: inMonth,
     total: sum(inMonth),
     paid: sum(paid),
-    unpaid: sum(unpaid),
+    unpaid: sum([...carried, ...unpaid]),
+    carried: sum(carried),
     yearly: sum(inMonth.filter(r => !isEveryMonth(r.bill))),
     variableDelta: sumAmounts(variable.flatMap(r => [r.amount, -Number(r.bill.defaultAmount)])),
-    headline: unpaid.some(r => r.state !== "expected") ? "left" : unpaid.length ? "expected" : "paid",
+    headline: carried.length || unpaid.some(r => r.state !== "expected") ? "left" : unpaid.length ? "expected" : "paid",
   };
+}
+
+export function monthHeadline({ rows, headline, paid, unpaid }: MonthSummary, name: string): string {
+  if (headline === "left") return `${formatCurrency(unpaid)} left in ${name}`;
+  if (!rows.length) return `Nothing due in ${name}`;
+  if (headline === "expected") return `${formatCurrency(unpaid)} expected in ${name}`;
+  return `${formatCurrency(paid)} paid in ${name}`;
 }
 
 /**
@@ -170,8 +184,10 @@ export function nextDue(bill: Bill, payments: Payment[], today: Date): NextDue |
   if (unpaid) return unpaid;
 
   const paidMonths = new Set(own.map(p => monthKey(toDate(p.dueDate))));
-  let dueDate = getNextOccurrenceDueDate(bill, today);
-  while (dueDate && (dueDate < startOfDay(today) || paidMonths.has(monthKey(dueDate)))) {
+  // From the start of this month: a date that has passed unpaid is still owed.
+  const thisMonth = startOfMonth(today);
+  let dueDate = getNextOccurrenceDueDate(bill, thisMonth);
+  while (dueDate && (dueDate < thisMonth || paidMonths.has(monthKey(dueDate)))) {
     dueDate = getNextCycleDueDate(dueDate, bill.frequency, bill.intervalYears, bill.intervalMonths);
   }
   return dueDate ? { dueDate, amount: bill.defaultAmount, paymentId: undefined } : null;

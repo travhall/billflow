@@ -21,6 +21,7 @@ import { formatCurrency } from "@/lib/utils";
 import {
   buildRows,
   comingUp,
+  monthHeadline,
   monthSummary,
   setAsidePerMonth,
   windowMonths,
@@ -30,15 +31,9 @@ import {
   type MonthSummary,
 } from "@/lib/year-model";
 
-function headline({ rows, headline, total, paid, unpaid }: MonthSummary, name: string): string {
-  if (!rows.length) return `Nothing due in ${name}`;
-  if (headline === "left") return `${formatCurrency(unpaid)} left in ${name}`;
-  if (headline === "expected") return `${formatCurrency(total)} expected in ${name}`;
-  return `${formatCurrency(paid)} paid in ${name}`;
-}
-
-function subline({ paid, unpaid, yearly, variableDelta }: MonthSummary): string[] {
+function subline({ paid, unpaid, carried, yearly, variableDelta }: MonthSummary): string[] {
   return [
+    carried ? `includes ${formatCurrency(carried)} overdue from earlier` : "",
     paid && unpaid ? `${formatCurrency(paid)} paid` : "",
     yearly ? `${formatCurrency(yearly)} is yearly bills` : "",
     variableDelta ? `variable bills ${formatCurrency(Math.abs(variableDelta))} ${variableDelta > 0 ? "over" : "under"}` : "",
@@ -98,7 +93,7 @@ export default function Summary() {
   }
 
   const monthDate = parseISO(`${selected}-01`);
-  const summary = monthSummary(rows, selected);
+  const summary = monthSummary(rows, selected, today);
   const upcoming = comingUp(rows, selected, today);
   const paydays = paydaysFor(schedule, selected);
   const parts = subline(summary);
@@ -121,7 +116,7 @@ export default function Summary() {
   return (
     <Layout>
       <MonthStrip
-        months={months.map(month => ({ month, total: monthSummary(rows, month).total }))}
+        months={months.map(month => ({ month, total: monthSummary(rows, month, today).total }))}
         current={current}
         selected={selected}
         onSelect={month => navigate(month === current ? "/" : `/?month=${month}`, { replace: true })}
@@ -129,7 +124,7 @@ export default function Summary() {
 
       <div className={clsx("!mt-3 grid items-start gap-3", yearly.length > 0 && "min-[860px]:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]")}>
         <div className="rounded-xl border border-border bg-card p-3 min-[520px]:p-4" aria-live="polite">
-          <h1 className="text-[21px] font-bold leading-tight min-[520px]:text-2xl">{headline(summary, format(monthDate, "MMMM"))}</h1>
+          <h1 tabIndex={-1} className="outline-none text-[21px] font-bold leading-tight min-[520px]:text-2xl">{monthHeadline(summary, format(monthDate, "MMMM"))}</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">
             {parts.map(part => <span key={part}>{part} · </span>)}
             <button type="button" onClick={() => setScheduleOpen(true)} className="relative font-semibold text-foreground underline-offset-2 hover:underline coarse:after:absolute coarse:after:-inset-3 coarse:after:content-['']">

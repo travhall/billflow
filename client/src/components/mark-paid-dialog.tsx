@@ -10,7 +10,7 @@ import { canOfferUndo, undoPayment } from "@/lib/undo-payment";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createPaymentRequest, updatePaymentRequest, markPaidAndResetRequest, resetPaymentRequest } from "@/hooks/use-payments";
 import { recordFinalPaymentRequest } from "@/hooks/use-bills";
 import { queryClient } from "@/lib/queryClient";
@@ -52,6 +52,7 @@ export function MarkPaidDialog() {
   const [afterPay, setAfterPay] = useState<"next" | "none" | "final">("next");
   const [isPending, setIsPending] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
+  const anchorRect = useRef<DOMRect | null>(null);
   const resetCycle = afterPay === "next";
   const isFinal = afterPay === "final";
 
@@ -304,13 +305,25 @@ export function MarkPaidDialog() {
     );
   }
 
-  if (anchor?.isConnected) {
+  if (anchor) {
+    // Saving removes the row's Pay button before the popover closes, so hold its last position.
+    const virtualAnchor = {
+      getBoundingClientRect: () => {
+        if (anchor.isConnected) anchorRect.current = anchor.getBoundingClientRect();
+        return anchorRect.current ?? anchor.getBoundingClientRect();
+      },
+    };
     return (
       <Popover open={isOpen} onOpenChange={onOpenChange} modal>
-        <PopoverAnchor virtualRef={{ current: anchor }} />
+        <PopoverAnchor virtualRef={{ current: virtualAnchor }} />
         <PopoverContent
           side="left"
           collisionPadding={8}
+          onCloseAutoFocus={event => {
+            // There is no PopoverTrigger to return to. A paid row's button is gone, so use the heading.
+            event.preventDefault();
+            (anchor.isConnected ? anchor : document.querySelector<HTMLElement>("main h1"))?.focus();
+          }}
           aria-label={`${title}: ${bill.name}`}
           className="max-h-[var(--radix-popover-content-available-height)] w-[380px] overflow-y-auto rounded-xl"
         >

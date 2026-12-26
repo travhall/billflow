@@ -1,6 +1,7 @@
+import { undoToDefault } from "@/lib/undo-payment";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
-import { type InsertPayment, type Payment } from "@shared/schema";
+import { type InsertPayment, type Payment, type Bill } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { normalizePaymentDates } from "@/lib/calendar-date";
 
@@ -76,18 +77,8 @@ export function useRevertPayment() {
   const { toast } = useToast();
 
   return useMutation({
-    mutationFn: async (paymentId: number) => {
-      const res = await fetch(buildUrl("/api/payments/:id/revert", { id: paymentId }), {
-        method: "POST",
-      });
-      if (!res.ok) {
-        const error = await res.json();
-        throw new Error(error.message || "Failed to revert payment");
-      }
-      return (await res.json()) as Payment;
-    },
+    mutationFn: ({ bill, paymentId }: { bill: Bill; paymentId: number }) => undoToDefault(bill, paymentId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [api.payments.list.path] });
       toast({
         title: "Reverted",
         description: "Payment has been marked as pending again.",
@@ -100,5 +91,7 @@ export function useRevertPayment() {
         variant: "destructive",
       });
     },
+    // A half-done undo still changed the payment, so refresh either way.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [api.payments.list.path] }),
   });
 }

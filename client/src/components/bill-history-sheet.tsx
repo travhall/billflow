@@ -290,7 +290,7 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
                       {payment.id === undoId && (
                         <button
                           type="button"
-                          onClick={() => revert.mutate(payment.id)}
+                          onClick={() => revert.mutate({ bill, paymentId: payment.id })}
                           disabled={revert.isPending}
                           className="mt-1 text-xs font-semibold text-mark underline-offset-2 hover:underline coarse:min-h-11"
                         >
