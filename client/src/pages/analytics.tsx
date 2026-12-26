@@ -1,11 +1,8 @@
-import { Layout } from "@/components/layout";
 import { usePayments } from "@/hooks/use-payments";
 import { useBills, useReopenBill } from "@/hooks/use-bills";
 import { Button } from "@/components/ui/button";
 import { useBudgets, useUpsertBudget, useDeleteBudget } from "@/hooks/use-budgets";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { motion } from "framer-motion";
 import { formatCurrency } from "@/lib/utils";
 import { sumAmounts } from "@/lib/money";
 import {
@@ -16,43 +13,54 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
 } from "recharts";
 import { format, parseISO, subMonths, startOfMonth, endOfMonth, isWithinInterval } from "date-fns";
-import { TrendUp, CurrencyDollar, CalendarBlank, Medal, PencilSimple, Plus, X, Check, Trash, Flag, ArrowCounterClockwise } from "@phosphor-icons/react";
+import { PencilSimple, Plus, X, Check, Trash, Flag, ArrowCounterClockwise } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { clsx } from "clsx";
-import { getCategoryColor } from "@/lib/category-colors";
+import { getCategoryIcon } from "@/lib/category-icons";
 import { parseCalendarDate } from "@/lib/calendar-date";
 
 // Small inline icon buttons: 32px with a mouse, 44px on touch screens.
 const ICON_BTN = "inline-flex items-center justify-center h-8 w-8 coarse:h-11 coarse:w-11 rounded hover:bg-muted";
 
-interface CustomTooltipProps {
-  active?: boolean;
-  payload?: Array<{ value: number }>;
-  label?: string;
-}
+const BILLS_SHOWN = 8;
 
-function MonthTooltip({ active, payload, label }: CustomTooltipProps) {
-  if (!active || !payload?.length) return null;
+function Panel({ title, note, className, children }: { title: string; note: string; className?: string; children: React.ReactNode }) {
   return (
-    <div className="bg-card border border-border rounded-xl px-4 py-2 text-sm">
-      <p className="font-semibold text-foreground mb-1">{label}</p>
-      <p className="text-mark font-display font-bold">{formatCurrency(payload[0].value)}</p>
-    </div>
+    <section className={clsx("min-w-0 rounded-xl border border-border bg-card p-3 min-[520px]:p-4", className)}>
+      <h2 className="text-sm font-bold">{title}</h2>
+      <p className="mb-3 text-xs text-muted-foreground">{note}</p>
+      {children}
+    </section>
   );
 }
 
-function PieTooltip({ active, payload }: { active?: boolean; payload?: Array<{ name: string; value: number }> }) {
+/** One ranked line: who, how much, and a bar measured against the biggest. */
+function Ranked({ category, label, total, max }: { category: string; label: React.ReactNode; total: number; max: number }) {
+  const Icon = getCategoryIcon(category);
+  return (
+    <li className="flex items-center gap-2.5">
+      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <div className="flex justify-between gap-3 text-[13px]">
+          <span className="truncate font-medium">{label}</span>
+          <span className="shrink-0 font-mono font-semibold tabular-nums">{formatCurrency(total)}</span>
+        </div>
+        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
+          <div className="h-full rounded-full bg-paid/60" style={{ width: `${(total / max) * 100}%` }} />
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function MonthTooltip({ active, payload, label }: { active?: boolean; payload?: Array<{ value: number }>; label?: string }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-card border border-border rounded-xl px-4 py-2 text-sm">
-      <p className="font-semibold text-foreground">{payload[0].name}</p>
-      <p className="text-mark font-display font-bold">{formatCurrency(payload[0].value)}</p>
+    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-sm">
+      <p className="font-semibold text-foreground">{label}</p>
+      <p className="font-mono font-bold text-mark">{formatCurrency(payload[0].value)}</p>
     </div>
   );
 }
@@ -67,6 +75,7 @@ export default function Analytics() {
 
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
+  const [allBills, setAllBills] = useState(false);
 
   const isLoading = paymentsLoading || billsLoading || budgetsLoading;
 
@@ -122,14 +131,7 @@ export default function Analytics() {
     const billTotals = new Map(
       Array.from(billAmounts.entries()).map(([billId, amounts]) => [billId, sumAmounts(amounts)])
     );
-    let topBillName = "—";
-    let topBillAmount = 0;
-    billTotals.forEach((total, billId) => {
-      if (total > topBillAmount) {
-        topBillAmount = total;
-        topBillName = billMap.get(billId)?.name ?? "Unknown";
-      }
-    });
+    const rankedBills = Array.from(billTotals.entries()).sort((a, b) => b[1] - a[1]);
 
     // ── Budget limits: this month's spending per category ───────────────────
     const thisMonthStart = startOfMonth(now);
@@ -166,25 +168,18 @@ export default function Analytics() {
       })
       .sort((a, b) => b.endedAt.getTime() - a.endedAt.getTime());
 
-    return { paidPayments, billMap, budgetMap, monthlyData, categoryData, totalSpent, totalThisYear, thisYear, avgMonthly, billTotals, topBillName, topBillAmount, thisMonthByCategory, endedBills };
+    return { billMap, budgetMap, monthlyData, categoryData, totalSpent, totalThisYear, thisYear, avgMonthly, rankedBills, thisMonthByCategory, endedBills };
   }, [payments, bills, budgets]);
 
-  const { paidPayments, billMap, budgetMap, monthlyData, categoryData, totalSpent, totalThisYear, thisYear, avgMonthly, billTotals, topBillName, topBillAmount, thisMonthByCategory, endedBills } = derived;
+  const { billMap, budgetMap, monthlyData, categoryData, totalSpent, totalThisYear, thisYear, avgMonthly, rankedBills, thisMonthByCategory, endedBills } = derived;
 
   if (isLoading) {
     return (
-      <Layout>
-        <Skeleton className="h-10 w-56 mb-2" />
-        <Skeleton className="h-5 w-72 mb-8" />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-          {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <Skeleton className="h-80 rounded-xl lg:col-span-2" />
-          <Skeleton className="h-80 rounded-xl" />
-        </div>
-        <Skeleton className="h-64 rounded-xl mt-6" />
-      </Layout>
+      <>
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-24 rounded-xl" />
+        <Skeleton className="h-96 rounded-xl" />
+      </>
     );
   }
 
@@ -205,324 +200,223 @@ export default function Analytics() {
     setEditingCategory(null);
   }
 
-  const summaryCards = [
-    { label: "Total Spent", value: formatCurrency(totalSpent), icon: CurrencyDollar, sub: "All time", color: "text-mark", bg: "bg-primary/10" },
-    { label: "This Year", value: formatCurrency(totalThisYear), icon: CalendarBlank, sub: String(thisYear), color: "text-mark", bg: "bg-now" },
-    { label: "Monthly Average", value: formatCurrency(avgMonthly), icon: TrendUp, sub: "Last 6 months", color: "text-mark", bg: "bg-now" },
-    { label: "Top Bill", value: topBillName, icon: Medal, sub: topBillAmount > 0 ? formatCurrency(topBillAmount) + " total" : "No data", color: "text-mark", bg: "bg-primary/10" },
+  const [topId, topAmount] = rankedBills[0] ?? [undefined, 0];
+  const stats = [
+    { label: "All time", value: formatCurrency(totalSpent), sub: "Paid so far" },
+    { label: "This year", value: formatCurrency(totalThisYear), sub: String(thisYear) },
+    { label: "Monthly average", value: formatCurrency(avgMonthly), sub: "Last 6 months" },
+    { label: "Biggest bill", value: topId === undefined ? "—" : billMap.get(topId)?.name ?? "Unknown", sub: topAmount ? `${formatCurrency(topAmount)} total` : "No data" },
   ];
+  const categoryMax = categoryData[0]?.value || 1;
 
   return (
-    <Layout>
-      <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className="space-y-8"
-      >
-        {/* Header */}
-        <div>
-          <h1 className="text-3xl font-display font-bold text-foreground">Spending Analytics</h1>
-          <p className="text-muted-foreground mt-1">Insights into your bill payments over time.</p>
-        </div>
+    <>
+      <div>
+        <h1 tabIndex={-1} className="outline-none text-[21px] font-bold leading-tight min-[520px]:text-2xl">Analytics</h1>
+        <p className="mt-1 text-[13px] text-muted-foreground">What you've paid, and where it goes</p>
+      </div>
 
-        {/* Summary cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {summaryCards.map((card, i) => (
-            <motion.div key={card.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07 }}>
-              <Card className="bg-card border-border transition-shadow">
-                <CardContent className="p-5">
-                  <div className={`w-10 h-10 rounded-xl ${card.bg} flex items-center justify-center mb-3`}>
-                    <card.icon className={`w-5 h-5 ${card.color}`} />
-                  </div>
-                  <p className="text-sm text-muted-foreground font-medium mb-0.5">{card.label}</p>
-                  <p className="text-xl font-display font-bold text-foreground break-words">{card.value}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{card.sub}</p>
-                </CardContent>
-              </Card>
-            </motion.div>
-          ))}
-        </div>
+      {/* One strip; the 1px gaps over a border-colored backing draw the dividers. */}
+      <dl className="!mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border md:grid-cols-4">
+        {stats.map(({ label, value, sub }) => (
+          <div key={label} className="bg-card p-3 min-[520px]:p-4">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="mt-0.5 break-words font-mono text-lg font-bold leading-snug min-[520px]:text-2xl">{value}</dd>
+            <dd className="text-xs text-muted-foreground">{sub}</dd>
+          </div>
+        ))}
+      </dl>
 
-        {/* Charts */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Monthly bar chart */}
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="lg:col-span-2">
-            <Card className="bg-card border-border">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base font-semibold text-foreground">Monthly Spending</CardTitle>
-                <p className="text-xs text-muted-foreground">Paid bills over the last 6 months</p>
-              </CardHeader>
-              <CardContent>
-                {monthlyData.every(m => m.total === 0) ? (
-                  <div className="h-60 flex items-center justify-center text-muted-foreground text-sm">No paid bills in the last 6 months.</div>
-                ) : (
-                  <ResponsiveContainer width="100%" height={240}>
-                    <BarChart data={monthlyData} margin={{ top: 4, right: 0, left: -16, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                      <XAxis dataKey="month" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} axisLine={false} tickLine={false} tickFormatter={v => `$${v}`} />
-                      <Tooltip content={<MonthTooltip />} cursor={{ fill: "hsl(var(--muted)/0.4)" }} />
-                      <Bar dataKey="total" radius={[8, 8, 0, 0]} fill="hsl(var(--brand))" maxBarSize={52} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                )}
-              </CardContent>
-            </Card>
-          </motion.div>
+      <div className="!mt-3 grid gap-3 lg:grid-cols-3">
+        <Panel title="Monthly spending" note="Paid bills over the last 6 months" className="flex flex-col lg:col-span-2">
+          {monthlyData.every(m => m.total === 0) ? (
+            <p className="py-20 text-center text-sm text-muted-foreground">No paid bills in the last 6 months.</p>
+          ) : (
+            <div className="min-h-[clamp(220px,38vh,420px)] flex-1">
+              <ResponsiveContainer width="100%" height="100%" minHeight={220}>
+                <BarChart data={monthlyData} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+                  <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} axisLine={false} tickLine={false} />
+                  <YAxis width={52} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} axisLine={false} tickLine={false} tickFormatter={v => `$${v}`} />
+                  <Tooltip content={<MonthTooltip />} cursor={{ fill: "hsl(var(--muted))" }} />
+                  <Bar dataKey="total" radius={[4, 4, 0, 0]} fill="hsl(var(--brand))" maxBarSize={72} isAnimationActive={false} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </Panel>
 
-          {/* Category donut */}
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.38 }}>
-            <Card className="bg-card border-border">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base font-semibold text-foreground">By Category</CardTitle>
-                <p className="text-xs text-muted-foreground">All-time spending breakdown</p>
-              </CardHeader>
-              <CardContent>
-                {categoryData.length === 0 ? (
-                  <div className="h-60 flex items-center justify-center text-muted-foreground text-sm">No data yet.</div>
-                ) : (
-                  <ResponsiveContainer width="100%" height={240}>
-                    <PieChart>
-                      <Pie data={categoryData} cx="50%" cy="45%" innerRadius={55} outerRadius={85} paddingAngle={3} dataKey="value">
-                        {categoryData.map((entry) => (
-                          <Cell key={entry.name} fill={getCategoryColor(entry.name)} />
-                        ))}
-                      </Pie>
-                      <Tooltip content={<PieTooltip />} />
-                      <Legend
-                        iconType="circle"
-                        iconSize={8}
-                        formatter={(value) => (
-                          <span style={{ color: "hsl(var(--muted-foreground))", fontSize: 12 }}>{value}</span>
-                        )}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                )}
-              </CardContent>
-            </Card>
-          </motion.div>
-        </div>
+        <Panel title="By category" note="All-time spending">
+          {categoryData.length === 0 ? (
+            <p className="py-20 text-center text-sm text-muted-foreground">No data yet.</p>
+          ) : (
+            <ul className="space-y-3">
+              {categoryData.map(({ name, value }) => (
+                <Ranked key={name} category={name} label={name} total={value} max={categoryMax} />
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
 
-        {/* Category Budget Limits */}
+      <div className="!mt-3 grid items-start gap-3 lg:grid-cols-2">
         {allCategories.length > 0 && (
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.44 }}>
-            <Card className="bg-card border-border">
-              <CardHeader className="pb-2">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <CardTitle className="text-base font-semibold text-foreground">Monthly Budget Limits</CardTitle>
-                    <p className="text-xs text-muted-foreground">Set per-category caps and track this month's spending</p>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-5">
-                  {allCategories.map(category => {
-                    const budget = budgetMap.get(category);
-                    const spent = thisMonthByCategory.get(category) ?? 0;
-                    const limit = budget ? Number(budget.monthlyLimit) : null;
-                    const pct = limit ? Math.min(100, (spent / limit) * 100) : 0;
-                    const isOver = limit !== null && spent > limit;
-                    const isNear = limit !== null && pct >= 80 && !isOver;
-                    const isEditing = editingCategory === category;
+          <Panel title="Monthly budget limits" note="Cap a category and track this month against it">
+            <div className="space-y-3">
+              {allCategories.map(category => {
+                const budget = budgetMap.get(category);
+                const spent = thisMonthByCategory.get(category) ?? 0;
+                const limit = budget ? Number(budget.monthlyLimit) : null;
+                const pct = limit ? Math.min(100, (spent / limit) * 100) : 0;
+                const isOver = limit !== null && spent > limit;
+                const isNear = limit !== null && pct >= 80 && !isOver;
+                const isEditing = editingCategory === category;
+                const Icon = getCategoryIcon(category);
 
-                    return (
-                      <div key={category} className="flex items-start gap-3">
-                        <div
-                          aria-hidden="true"
-                          className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold shrink-0 mt-0.5"
-                          style={{ background: getCategoryColor(category) + "22", color: getCategoryColor(category) }}
-                        >
-                          {category.charAt(0)}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-2 mb-1">
-                            <span className="text-sm font-medium text-foreground">{category}</span>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              {isEditing ? (
-                                <form onSubmit={(e) => handleSaveLimit(e, category)} className="flex items-center gap-1">
-                                  <span className="text-xs text-muted-foreground">$</span>
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    step="any"
-                                    value={editValue}
-                                    onChange={e => setEditValue(e.target.value)}
-                                    onKeyDown={e => e.key === "Escape" && setEditingCategory(null)}
-                                    autoFocus
-                                    aria-label={`${category} monthly limit in dollars`}
-                                    className="w-20 h-8 coarse:h-11 text-sm border border-input rounded-md px-2 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
-                                    data-testid={`input-budget-${category}`}
-                                  />
-                                  <button type="submit" className={clsx(ICON_BTN, "text-emerald-700 dark:text-emerald-400")} title="Save" aria-label={`Save ${category} limit`}>
-                                    <Check className="w-3.5 h-3.5" />
-                                  </button>
-                                  {budget && (
-                                    <button
-                                      type="button"
-                                      onClick={() => { deleteBudget.mutate(budget.id); setEditingCategory(null); }}
-                                      className={clsx(ICON_BTN, "text-rose-700 dark:text-rose-400")}
-                                      title="Remove limit"
-                                      aria-label={`Remove ${category} limit`}
-                                    >
-                                      <Trash className="w-3.5 h-3.5" />
-                                    </button>
-                                  )}
-                                  <button type="button" onClick={() => setEditingCategory(null)} className={clsx(ICON_BTN, "text-muted-foreground")} title="Cancel" aria-label="Cancel editing limit">
-                                    <X className="w-3.5 h-3.5" />
-                                  </button>
-                                </form>
-                              ) : (
-                                <>
-                                  <span className={clsx(
-                                    "text-xs font-medium",
-                                    isOver ? "text-rose-700 dark:text-rose-400" : isNear ? "text-amber-800 dark:text-amber-400" : "text-muted-foreground"
-                                  )}>
-                                    {formatCurrency(spent)}
-                                    {limit !== null && (
-                                      <span className="text-muted-foreground font-normal"> / {formatCurrency(limit)}</span>
-                                    )}
-                                  </span>
-                                  <button
-                                    onClick={() => startEditing(category)}
-                                    className={clsx(ICON_BTN, "text-muted-foreground hover:text-foreground transition-colors")}
-                                    title={limit !== null ? "Edit limit" : "Set limit"}
-                                    aria-label={`${limit !== null ? "Edit" : "Set"} ${category} limit`}
-                                    data-testid={`button-budget-edit-${category}`}
-                                  >
-                                    {limit !== null ? <PencilSimple className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-                                  </button>
-                                </>
+                return (
+                  <div key={category} className="flex items-start gap-2.5">
+                    <Icon className="mt-2 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[13px] font-medium">{category}</span>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {isEditing ? (
+                            <form onSubmit={(e) => handleSaveLimit(e, category)} className="flex items-center gap-1">
+                              <span className="text-xs text-muted-foreground">$</span>
+                              <input
+                                type="number"
+                                min="1"
+                                step="any"
+                                value={editValue}
+                                onChange={e => setEditValue(e.target.value)}
+                                onKeyDown={e => e.key === "Escape" && setEditingCategory(null)}
+                                autoFocus
+                                aria-label={`${category} monthly limit in dollars`}
+                                className="h-8 w-20 rounded-md border border-input bg-background px-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring coarse:h-11"
+                                data-testid={`input-budget-${category}`}
+                              />
+                              <button type="submit" className={clsx(ICON_BTN, "text-emerald-700 dark:text-emerald-400")} title="Save" aria-label={`Save ${category} limit`}>
+                                <Check className="h-3.5 w-3.5" />
+                              </button>
+                              {budget && (
+                                <button
+                                  type="button"
+                                  onClick={() => { deleteBudget.mutate(budget.id); setEditingCategory(null); }}
+                                  className={clsx(ICON_BTN, "text-rose-700 dark:text-rose-400")}
+                                  title="Remove limit"
+                                  aria-label={`Remove ${category} limit`}
+                                >
+                                  <Trash className="h-3.5 w-3.5" />
+                                </button>
                               )}
-                            </div>
-                          </div>
-                          {limit !== null ? (
-                            <>
-                              <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                                <div
-                                  className={clsx(
-                                    "h-full rounded-full transition-all duration-700",
-                                    isOver ? "bg-rose-500" : isNear ? "bg-amber-500" : "bg-primary"
-                                  )}
-                                  style={{ width: `${pct}%` }}
-                                />
-                              </div>
-                              {isOver && (
-                                <p className="text-xs text-rose-700 dark:text-rose-400 mt-0.5">
-                                  Over by {formatCurrency(spent - limit)} this month
-                                </p>
-                              )}
-                            </>
+                              <button type="button" onClick={() => setEditingCategory(null)} className={clsx(ICON_BTN, "text-muted-foreground")} title="Cancel" aria-label="Cancel editing limit">
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </form>
                           ) : (
-                            <p className="text-xs text-muted-foreground">No limit set. Use the + button to add one.</p>
+                            <>
+                              <span className={clsx(
+                                "font-mono text-xs font-semibold tabular-nums",
+                                isOver ? "text-rose-700 dark:text-rose-400" : isNear ? "text-amber-800 dark:text-amber-400" : "text-muted-foreground"
+                              )}>
+                                {formatCurrency(spent)}
+                                {limit !== null && <span className="font-normal text-muted-foreground"> / {formatCurrency(limit)}</span>}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => startEditing(category)}
+                                className={clsx(ICON_BTN, "text-muted-foreground transition-colors hover:text-foreground")}
+                                title={limit !== null ? "Edit limit" : "Set limit"}
+                                aria-label={`${limit !== null ? "Edit" : "Set"} ${category} limit`}
+                                data-testid={`button-budget-edit-${category}`}
+                              >
+                                {limit !== null ? <PencilSimple className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                              </button>
+                            </>
                           )}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-        )}
-
-        {/* Top bills table */}
-        {billTotals.size > 0 && (
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.52 }}>
-            <Card className="bg-card border-border">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base font-semibold text-foreground">Bills by Total Paid</CardTitle>
-                <p className="text-xs text-muted-foreground">Cumulative payments per bill, all time</p>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {Array.from(billTotals.entries())
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([billId, total]) => {
-                      const bill = billMap.get(billId);
-                      const pct = Math.round((total / topBillAmount) * 100);
-                      return (
-                        <div key={billId} className="flex items-center gap-3">
-                          <div
-                            aria-hidden="true"
-                            className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0"
-                            style={{ background: getCategoryColor(bill?.category ?? "Other") + "22", color: getCategoryColor(bill?.category ?? "Other") }}
-                          >
-                            {bill?.name?.charAt(0) ?? "?"}
+                      {limit !== null && (
+                        <>
+                          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                            <div
+                              className={clsx("h-full rounded-full", isOver ? "bg-rose-500" : isNear ? "bg-amber-500" : "bg-primary")}
+                              style={{ width: `${pct}%` }}
+                            />
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex justify-between items-center mb-1">
-                              <span className="text-sm font-medium text-foreground truncate">
-                                {bill?.name ?? "Unknown"}
-                                {bill?.endedAt && <span className="ml-2 text-xs font-normal text-muted-foreground">Ended</span>}
-                              </span>
-                              <span className="text-sm font-display font-bold text-foreground ml-2 shrink-0">{formatCurrency(total)}</span>
-                            </div>
-                            <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                              <div
-                                className="h-full rounded-full transition-all duration-700"
-                                style={{ width: `${pct}%`, background: getCategoryColor(bill?.category ?? "Other") }}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-        )}
-
-        {/* Ended bills */}
-        {endedBills.length > 0 && (
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
-            <Card className="bg-card border-border">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base font-semibold text-foreground">Ended Bills</CardTitle>
-                <p className="text-xs text-muted-foreground">Bills closed out with a final payment, and what each cost over its lifetime</p>
-              </CardHeader>
-              <CardContent>
-                <div className="divide-y divide-border/60">
-                  {endedBills.map(({ bill, endedAt, firstPaid, count, total }) => (
-                    <div key={bill.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-paid/10 text-paid">
-                        <Flag className="w-4 h-4" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-foreground truncate">{bill.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {bill.category} · Ended {format(endedAt, "MMM d, yyyy")}
-                          {firstPaid && ` · ${count} payment${count !== 1 ? "s" : ""} since ${format(firstPaid, "MMM yyyy")}`}
-                        </p>
-                      </div>
-                      <span className="text-sm font-display font-bold text-foreground shrink-0">{formatCurrency(total)}</span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="rounded-lg gap-1.5 text-muted-foreground shrink-0 coarse:h-11"
-                        aria-label={`Reopen ${bill.name}`}
-                        disabled={reopenBill.isPending}
-                        onClick={() => {
-                          if (window.confirm(`Reopen ${bill.name}? It returns to the dashboard with its next cycle queued.`)) {
-                            reopenBill.mutate(bill.id);
-                          }
-                        }}
-                        data-testid={`button-reopen-bill-${bill.id}`}
-                      >
-                        <ArrowCounterClockwise className="w-3.5 h-3.5" />
-                        Reopen
-                      </Button>
+                          {isOver && (
+                            <p className="mt-0.5 text-xs text-rose-700 dark:text-rose-400">Over by {formatCurrency(spent - limit)} this month</p>
+                          )}
+                        </>
+                      )}
                     </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
+                  </div>
+                );
+              })}
+            </div>
+          </Panel>
         )}
-      </motion.div>
-    </Layout>
+
+        {rankedBills.length > 0 && (
+          <Panel title="Bills by total paid" note="Everything paid to each bill, all time">
+            <ul className="space-y-3">
+              {(allBills ? rankedBills : rankedBills.slice(0, BILLS_SHOWN)).map(([billId, total]) => {
+                const bill = billMap.get(billId);
+                return (
+                  <Ranked
+                    key={billId}
+                    category={bill?.category ?? "Other"}
+                    label={<>{bill?.name ?? "Unknown"}{bill?.endedAt && <span className="ml-2 text-xs font-normal text-muted-foreground">Ended</span>}</>}
+                    total={total}
+                    max={topAmount}
+                  />
+                );
+              })}
+            </ul>
+            {rankedBills.length > BILLS_SHOWN && (
+              <Button variant="ghost" size="sm" className="mt-2 coarse:h-11" onClick={() => setAllBills(v => !v)}>
+                {allBills ? "Show fewer" : `Show all ${rankedBills.length}`}
+              </Button>
+            )}
+          </Panel>
+        )}
+      </div>
+
+      {endedBills.length > 0 && (
+        <Panel title="Ended bills" note="Closed with a final payment, and what each cost over its lifetime" className="!mt-3">
+          <div className="divide-y divide-border">
+            {endedBills.map(({ bill, endedAt, firstPaid, count, total }) => (
+              <div key={bill.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                <Flag className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-medium">{bill.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {bill.category} · Ended {format(endedAt, "MMM d, yyyy")}
+                    {firstPaid && ` · ${count} payment${count !== 1 ? "s" : ""} since ${format(firstPaid, "MMM yyyy")}`}
+                  </p>
+                </div>
+                <span className="shrink-0 font-mono text-[13px] font-bold tabular-nums">{formatCurrency(total)}</span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="shrink-0 gap-1.5 text-muted-foreground coarse:h-11"
+                  aria-label={`Reopen ${bill.name}`}
+                  disabled={reopenBill.isPending}
+                  onClick={() => {
+                    if (window.confirm(`Reopen ${bill.name}? It returns to the dashboard with its next cycle queued.`)) {
+                      reopenBill.mutate(bill.id);
+                    }
+                  }}
+                  data-testid={`button-reopen-bill-${bill.id}`}
+                >
+                  <ArrowCounterClockwise className="h-3.5 w-3.5" />
+                  Reopen
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
+    </>
   );
 }

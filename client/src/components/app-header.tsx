@@ -22,7 +22,7 @@ export function AppHeader({ onFind, onImport }: { onFind: () => void; onImport: 
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-card">
-      <div className="mx-auto flex h-12 max-w-6xl items-center gap-2 px-2 min-[520px]:px-4 md:px-6">
+      <div className="mx-auto flex h-12 max-w-7xl items-center gap-2 px-2 min-[520px]:px-4 md:px-6">
         <span className="hidden min-[720px]:block mr-4 font-display font-bold tracking-tight">BillFlow</span>
         <nav aria-label="Main" className="flex h-full min-w-0 items-stretch">
           {TABS.map(tab => {
@@ -34,10 +34,11 @@ export function AppHeader({ onFind, onImport }: { onFind: () => void; onImport: 
                 aria-current={active ? "page" : undefined}
                 onMouseEnter={() => tab.queries.forEach(q => queryClient.prefetchQuery({ queryKey: [q] }))}
                 className={clsx(
-                  "flex items-center border-b-2 px-1.5 text-[13px] min-[520px]:px-3 min-[520px]:text-sm",
+                  // One weight for every tab: bolding the active one shifts its neighbors.
+                  "flex items-center border-b-2 px-1.5 text-[13px] font-semibold min-[520px]:px-3 min-[520px]:text-sm",
                   active
-                    ? "border-brand font-semibold text-foreground"
-                    : "border-transparent font-medium text-muted-foreground hover:text-foreground",
+                    ? "border-brand text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
                 {tab.label}

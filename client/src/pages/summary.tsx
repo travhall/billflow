@@ -5,7 +5,6 @@ import { clsx } from "clsx";
 import type { Bill } from "@shared/schema";
 import { BillHistorySheet } from "@/components/bill-history-sheet";
 import { useCreateBillStore } from "@/components/create-bill-dialog";
-import { Layout } from "@/components/layout";
 import { useMarkPaidDialog } from "@/components/mark-paid-dialog";
 import { PayScheduleSheet } from "@/components/pay-schedule-sheet";
 import { ComingUp, PaidList } from "@/components/summary/month-list";
@@ -65,31 +64,31 @@ export default function Summary() {
 
   if (billsQuery.isError || paymentsQuery.isError) {
     return (
-      <Layout>
+      <>
         <div className="rounded-xl border border-border bg-card p-6 text-center">
           <p className="mb-3 font-medium">Your bills didn't load.</p>
           <Button onClick={() => { billsQuery.refetch(); paymentsQuery.refetch(); }}>Try again</Button>
         </div>
-      </Layout>
+      </>
     );
   }
 
   if (!bills || !payments) {
     return (
-      <Layout>
+      <>
         <Skeleton className="h-20 rounded-xl" />
         <Skeleton className="h-96 rounded-xl" />
-      </Layout>
+      </>
     );
   }
 
   if (!rows.length && !bills.some(b => !b.archived)) {
     return (
-      <Layout>
+      <>
         <div className="py-20 text-center">
           <Button onClick={openAddBill}>Add your first bill</Button>
         </div>
-      </Layout>
+      </>
     );
   }
 
@@ -120,7 +119,7 @@ export default function Summary() {
   };
 
   return (
-    <Layout>
+    <>
       <MonthStrip
         months={months.map(month => ({ month, total: monthSummary(rows, month, today).total }))}
         current={current}
@@ -161,6 +160,6 @@ export default function Summary() {
         payments={payments}
         open={historyBill !== null} onClose={() => setHistoryBill(null)} />
       <PayScheduleSheet open={scheduleOpen} onOpenChange={setScheduleOpen} />
-    </Layout>
+    </>
   );
 }

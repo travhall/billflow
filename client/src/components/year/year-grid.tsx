@@ -216,11 +216,11 @@ export function YearGrid({ months, current, rows, schedule, onPay, onOpen }: Yea
           <tr>
             <th scope="row" className={clsx(sticky, "px-3 pb-2 align-bottom")}>Total</th>
             {totals.map((total, i) => (
-              <td key={months[i]} className={clsx("h-20 px-0.5 pb-2 pt-1 text-right align-bottom font-mono text-xs font-bold tabular-nums", nowTint(months[i]))}>
+              <td key={months[i]} className={clsx("px-0.5 pb-2 pt-3 text-right align-bottom font-mono text-xs font-bold tabular-nums [--bar:44px] min-[860px]:[--bar:clamp(56px,14vh,132px)]", nowTint(months[i]))}>
                 <span
                   aria-hidden="true"
                   className={clsx("mx-1 mb-1.5 block rounded-t", months[i] === current ? "bg-sel" : "bg-paid/30")}
-                  style={{ height: (total / highest) * 44 }}
+                  style={{ height: `calc(var(--bar) * ${total / highest})` }}
                 />
                 {figure(total, 0)}
               </td>

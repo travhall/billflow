@@ -3,7 +3,6 @@ import { addMonths, format, parseISO, startOfDay, startOfMonth } from "date-fns"
 import type { Bill } from "@shared/schema";
 import { BillHistorySheet } from "@/components/bill-history-sheet";
 import { useCreateBillStore } from "@/components/create-bill-dialog";
-import { Layout } from "@/components/layout";
 import { useMarkPaidDialog } from "@/components/mark-paid-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -38,31 +37,31 @@ export default function Year() {
 
   if (billsQuery.isError || paymentsQuery.isError) {
     return (
-      <Layout>
+      <>
         <div className="rounded-xl border border-border bg-card p-6 text-center">
           <p className="mb-3 font-medium">Your bills didn't load.</p>
           <Button onClick={() => { billsQuery.refetch(); paymentsQuery.refetch(); }}>Try again</Button>
         </div>
-      </Layout>
+      </>
     );
   }
 
   if (!bills || !payments) {
     return (
-      <Layout>
+      <>
         <Skeleton className="h-8 w-64" />
         <Skeleton className="h-96 rounded-xl" />
-      </Layout>
+      </>
     );
   }
 
   if (!rows.length && !bills.some(b => !b.archived)) {
     return (
-      <Layout>
+      <>
         <div className="py-20 text-center">
           <Button onClick={openAddBill}>Add your first bill</Button>
         </div>
-      </Layout>
+      </>
     );
   }
 
@@ -74,7 +73,7 @@ export default function Year() {
   const range = `${format(parseISO(`${months[0]}-01`), "MMM yyyy")} – ${format(parseISO(`${months[months.length - 1]}-01`), "MMM yyyy")}`;
 
   return (
-    <Layout>
+    <>
       <div>
         <h1 tabIndex={-1} className="outline-none text-[21px] font-bold leading-tight min-[520px]:text-2xl">{range}</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">
@@ -108,6 +107,6 @@ export default function Year() {
         bill={bills.find(b => b.id === historyBill?.id) ?? null}
         payments={payments}
         open={historyBill !== null} onClose={() => setHistoryBill(null)} />
-    </Layout>
+    </>
   );
 }

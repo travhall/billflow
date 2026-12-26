@@ -35,7 +35,8 @@ export function MonthStrip({ months, current, selected, onSelect }: MonthStripPr
   };
 
   return (
-    <div className="rounded-xl border border-border bg-card p-1.5">
+    // --bar is the tallest bar. It grows with the window once there is room to spare.
+    <div className="rounded-xl border border-border bg-card p-1.5 [--bar:22px] min-[860px]:[--bar:clamp(56px,16vh,150px)]">
       <div ref={scroller} role="group" aria-label="Pick a month" onKeyDown={move} className="relative flex overflow-x-auto [scrollbar-width:none]">
         {months.map(({ month, total }) => {
           const date = parseISO(`${month}-01`);
@@ -59,15 +60,15 @@ export function MonthStrip({ months, current, selected, onSelect }: MonthStripPr
               <span className={clsx("text-[11px] leading-4", isSelected ? "font-bold text-mark" : "text-muted-foreground")}>
                 {format(date, month.endsWith("-01") ? "MMM ''yy" : "MMM")}
               </span>
-              <span className="flex h-[22px] items-end" aria-hidden="true">
+              <span className="flex h-[var(--bar)] items-end" aria-hidden="true">
                 <span
                   className={clsx(
-                    "block w-[22px] rounded-t-sm",
+                    "block w-[22px] rounded-t-sm min-[860px]:w-9",
                     month < current && "bg-paid/30",
                     month === current && "bg-brand",
                     month > current && "border border-b-0 border-dashed border-muted-foreground",
                   )}
-                  style={{ height: Math.max(3, (total / max) * 22) }}
+                  style={{ height: `max(3px, calc(var(--bar) * ${total / max}))` }}
                 />
               </span>
               <span className="font-mono text-[11px] font-semibold leading-4">{compact(total)}</span>

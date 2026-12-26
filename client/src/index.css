@@ -108,6 +108,29 @@
 }
 
 @layer base {
+  /* A bare `border` class uses the theme's subtle line, not Tailwind's light gray. */
+  * {
+    @apply border-border;
+  }
+
+  /* color-scheme keeps native controls (date picker icon, spinners) visible in dark. */
+  html {
+    color-scheme: light;
+    /* Short and long pages keep the same width, so the header holds still.
+       (scrollbar-gutter is ignored once the scrollbar is custom-styled.) */
+    overflow-y: scroll;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  /* The scrollbar stays while a sheet or dialog is open, so the scroll lock's
+     stand-in margin would shift the page a second time. */
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+  }
+
   body {
     @apply bg-background text-foreground antialiased selection:bg-primary/20;
     font-family: var(--font-body);
