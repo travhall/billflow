@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { clsx } from "clsx";
 import { format, parseISO } from "date-fns";
 import { formatCurrency } from "@/lib/utils";
+import { AUTO_BADGE, STATUS_BADGE } from "@/lib/status-style";
 import { describeFrequency } from "@shared/date-utils";
 import { CalendarCheck2, TrendingUp, Receipt, Clock } from "lucide-react";
 import {
@@ -77,14 +78,14 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
             <div className="min-w-0">
               <SheetTitle className="text-xl font-display font-bold truncate">{bill.name}</SheetTitle>
               <SheetDescription className="flex items-center gap-2 mt-1">
-                <Badge variant="outline" className="text-[10px] font-normal">
+                <Badge variant="outline" className="text-xs font-normal">
                   {bill.category}
                 </Badge>
-                <Badge variant="outline" className="text-[10px] font-normal">
+                <Badge variant="outline" className="text-xs font-normal">
                   {describeFrequency(bill)}
                 </Badge>
                 {bill.isAutoPay && (
-                  <Badge variant="outline" className="text-[10px] bg-primary/5 text-primary border-primary/20">
+                  <Badge variant="outline" className={clsx("text-xs", AUTO_BADGE)}>
                     Auto Pay
                   </Badge>
                 )}
@@ -136,13 +137,13 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
           {hasTrend && (
             <div className="mx-6 mt-4 p-4 rounded-xl bg-muted/30 border border-border">
               <div className="flex items-center justify-between mb-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Amount Trend
+                <p className="text-sm font-semibold text-muted-foreground">
+                  Amount trend
                 </p>
                 {trendDirection !== 0 && (
                   <span className={clsx(
                     "text-xs font-semibold",
-                    trendDirection > 0 ? "text-rose-500" : "text-emerald-500"
+                    trendDirection > 0 ? "text-rose-700 dark:text-rose-400" : "text-emerald-700 dark:text-emerald-400"
                   )}>
                     {trendDirection > 0 ? "↑" : "↓"} {formatCurrency(Math.abs(trendDirection))}
                   </span>
@@ -180,7 +181,7 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
 
           {/* Payment history list */}
           <div className="px-6 pt-4 pb-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Payment History</p>
+            <p className="text-sm font-semibold text-muted-foreground">Payment history</p>
           </div>
 
           {billPayments.length === 0 ? (
@@ -224,10 +225,8 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
                       <Badge
                         variant="outline"
                         className={clsx(
-                          "mt-1 text-[10px] font-semibold capitalize h-4 px-1.5",
-                          payment.status === "paid"    && "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-                          payment.status === "overdue" && "bg-rose-500/10 text-rose-500 border-rose-500/20",
-                          payment.status === "pending" && "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                          "mt-1 text-xs font-semibold capitalize h-5 px-1.5",
+                          STATUS_BADGE[payment.status as keyof typeof STATUS_BADGE]
                         )}
                       >
                         {payment.status}

@@ -48,12 +48,12 @@ export function AppSidebar() {
                           "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200",
                           isActive 
                             ? "bg-sidebar-accent text-sidebar-accent-foreground" 
-                            : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                            : "text-sidebar-foreground hover:bg-sidebar-accent"
                         )}
                       >
                         <item.icon className={clsx(
                           "w-5 h-5 transition-colors shrink-0",
-                          isActive ? "text-primary" : "text-sidebar-foreground/50"
+                          isActive ? "text-primary" : "text-sidebar-foreground/70"
                         )} />
                         <span>{item.label}</span>
                       </Link>

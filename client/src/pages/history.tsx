@@ -16,6 +16,7 @@ import { motion } from "framer-motion";
 import { Badge } from "@/components/ui/badge";
 import { clsx } from "clsx";
 import { formatCurrency } from "@/lib/utils";
+import { STATUS_BADGE } from "@/lib/status-style";
 import { parseCalendarDate } from "@/lib/calendar-date";
 import { Download } from "lucide-react";
 import type { Payment, Bill } from "@shared/schema";
@@ -132,7 +133,7 @@ export default function History() {
                         <span className="flex items-center gap-2">
                           {bill?.name || "Unknown Bill"}
                           {bill?.endedAt ? (
-                            <Badge variant="outline" className="font-normal text-xs text-emerald-600 border-emerald-500/30">
+                            <Badge variant="outline" className="font-normal text-xs text-emerald-700 dark:text-emerald-400 border-emerald-500/30">
                               Ended {format(parseCalendarDate(bill.endedAt), "MMM yyyy")}
                             </Badge>
                           ) : bill?.archived && (
@@ -155,7 +156,7 @@ export default function History() {
                           ? format(parseISO(payment.paidDate as unknown as string), "MMM d, yyyy")
                           : "—"}
                         {payment.confirmationNumber && (
-                          <div className="text-xs text-muted-foreground/70">
+                          <div className="text-xs text-muted-foreground">
                             Conf# {payment.confirmationNumber}
                           </div>
                         )}
@@ -168,9 +169,7 @@ export default function History() {
                           variant="outline"
                           className={clsx(
                             "text-xs font-semibold capitalize",
-                            payment.status === "paid"    && "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-                            payment.status === "overdue" && "bg-rose-500/10 text-rose-500 border-rose-500/20",
-                            payment.status === "pending" && "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                            STATUS_BADGE[payment.status as keyof typeof STATUS_BADGE]
                           )}
                         >
                           {payment.status}

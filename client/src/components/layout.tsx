@@ -15,6 +15,12 @@ export function Layout({ children }: LayoutProps) {
   return (
     <SidebarProvider style={style as React.CSSProperties}>
       <div className="flex min-h-screen w-full bg-background font-sans transition-colors duration-300">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-lg focus:ring-2 focus:ring-ring"
+        >
+          Skip to content
+        </a>
         <AppSidebar />
         
         <div className="flex flex-col flex-1 min-w-0 bg-background text-foreground">
@@ -25,7 +31,7 @@ export function Layout({ children }: LayoutProps) {
             </div>
           </header>
 
-          <main className="flex-1 overflow-y-auto">
+          <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto focus:outline-none">
             <div className="max-w-6xl mx-auto p-4 md:p-8 space-y-8">
               {children}
             </div>

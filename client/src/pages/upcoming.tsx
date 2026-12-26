@@ -15,6 +15,7 @@ import {
 import { type Bill, type Payment } from "@shared/schema";
 import { getDueDateForMonth } from "@shared/date-utils";
 import { formatCurrency } from "@/lib/utils";
+import { AUTO_BADGE, STATUS_BADGE } from "@/lib/status-style";
 import { CalendarClock, TrendingUp } from "lucide-react";
 import { useMemo } from "react";
 
@@ -95,12 +96,10 @@ function MonthColumn({ monthDate, bills, payments, today, isCurrentMonth }: Mont
       )}>
         <div className="flex items-center justify-between">
           <div>
-            <p className={clsx("text-xs font-semibold uppercase tracking-wider mb-0.5", isCurrentMonth ? "text-primary" : "text-muted-foreground")}>
-              {isCurrentMonth ? "This Month" : format(monthDate, "MMMM")}
-            </p>
             <h3 className="text-lg font-display font-bold text-foreground">
-              {format(monthDate, isCurrentMonth ? "MMMM yyyy" : "MMM yyyy")}
+              {format(monthDate, "MMMM yyyy")}
             </h3>
+            {isCurrentMonth && <p className="text-sm font-medium text-primary dark:text-violet-300">This month</p>}
           </div>
           <div className="text-right">
             <p className="text-xs text-muted-foreground mb-0.5">Total</p>
@@ -132,9 +131,9 @@ function MonthColumn({ monthDate, bills, payments, today, isCurrentMonth }: Mont
             <div key={bill.id} className="flex items-center gap-3 px-5 py-3.5 hover:bg-muted/20 transition-colors">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <p className="text-sm font-medium text-foreground truncate">{bill.name}</p>
+                  <p className="text-sm font-medium text-foreground break-words min-w-0">{bill.name}</p>
                   {bill.isAutoPay && (
-                    <Badge variant="outline" className="h-4 text-[9px] px-1.5 bg-primary/5 text-primary border-primary/20 shrink-0">
+                    <Badge variant="outline" className={clsx("h-5 text-xs px-1.5 shrink-0", AUTO_BADGE)}>
                       Auto
                     </Badge>
                   )}
@@ -148,11 +147,8 @@ function MonthColumn({ monthDate, bills, payments, today, isCurrentMonth }: Mont
                 <Badge
                   variant="outline"
                   className={clsx(
-                    "mt-1 text-[10px] font-semibold capitalize h-4 px-1.5",
-                    status === "paid"     && "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-                    status === "overdue"  && "bg-rose-500/10 text-rose-500 border-rose-500/20",
-                    status === "pending"  && "bg-amber-500/10 text-amber-600 border-amber-500/20",
-                    status === "upcoming" && "bg-muted text-muted-foreground border-border"
+                    "mt-1 text-xs font-semibold capitalize h-5 px-1.5",
+                    STATUS_BADGE[status]
                   )}
                 >
                   {status}
@@ -230,8 +226,8 @@ export default function Upcoming() {
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
                 <div className="flex items-center gap-2 mb-0.5">
-                  <TrendingUp className="w-4 h-4 text-primary" />
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">6-Month Forecast</p>
+                  <TrendingUp className="w-4 h-4 text-primary" aria-hidden="true" />
+                  <p className="text-sm font-medium text-muted-foreground">6-month forecast</p>
                 </div>
                 <p className="text-2xl font-display font-bold text-foreground">{formatCurrency(totalForecast)}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">{formatCurrency(avgForecast)} avg / month</p>
@@ -257,7 +253,7 @@ export default function Upcoming() {
                         title={formatCurrency(m.total)}
                       />
                     </div>
-                    <span className="text-[10px] text-muted-foreground font-medium">{m.label}</span>
+                    <span className="text-xs text-muted-foreground font-medium">{m.label}</span>
                   </div>
                 );
               })}
@@ -266,7 +262,7 @@ export default function Upcoming() {
         )}
 
         {/* Month columns — 2 rows of 3 */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {months.map((monthDate, i) => (
             <MonthColumn
               key={i}

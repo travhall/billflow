@@ -31,6 +31,7 @@ import { type Bill, type Payment, type PaySchedule } from "@shared/schema";
 import { getDueDateForMonth, getPaydaysInMonth, type PayScheduleInput } from "@shared/date-utils";
 import { getCategoryColor } from "@/lib/category-colors";
 import { formatCurrency } from "@/lib/utils";
+import { STATUS_BADGE } from "@/lib/status-style";
 import { ChevronLeft, ChevronRight, DollarSign, Pencil } from "lucide-react";
 
 function getMonthDueDate(bill: Bill, monthDate: Date): Date | null {
@@ -287,7 +288,7 @@ export default function CalendarPage() {
                     "min-h-20 border-b border-r border-border p-1.5 text-left flex flex-col gap-1 transition-colors",
                     hasActivity && "hover:bg-muted/30 cursor-pointer",
                     !hasActivity && "cursor-default",
-                    !inMonth && "bg-muted/10 text-muted-foreground/50",
+                    !inMonth && "bg-muted/10 text-muted-foreground/75",
                     isPayday && "bg-emerald-500/5"
                   )}
                 >
@@ -352,7 +353,7 @@ export default function CalendarPage() {
                 <SheetTitle className="flex items-center gap-2">
                   {format(selectedDate, "EEEE, MMMM d")}
                   {paydays.some((p) => isSameDay(p, selectedDate)) && (
-                    <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20">
+                    <Badge variant="outline" className={STATUS_BADGE.paid}>
                       Payday
                     </Badge>
                   )}
@@ -377,10 +378,8 @@ export default function CalendarPage() {
                         <Badge
                           variant="outline"
                           className={clsx(
-                            "text-[10px] font-semibold capitalize h-4 px-1.5",
-                            status === "paid" && "bg-emerald-500/10 text-emerald-600 border-emerald-500/20",
-                            status === "overdue" && "bg-rose-500/10 text-rose-500 border-rose-500/20",
-                            status === "pending" && "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                            "text-xs font-semibold capitalize h-5 px-1.5",
+                            STATUS_BADGE[status]
                           )}
                         >
                           {status}

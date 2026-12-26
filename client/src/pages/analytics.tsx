@@ -28,6 +28,9 @@ import { clsx } from "clsx";
 import { getCategoryColor } from "@/lib/category-colors";
 import { parseCalendarDate } from "@/lib/calendar-date";
 
+// Small inline icon buttons: 32px with a mouse, 44px on touch screens.
+const ICON_BTN = "inline-flex items-center justify-center h-8 w-8 coarse:h-11 coarse:w-11 rounded hover:bg-muted";
+
 interface CustomTooltipProps {
   active?: boolean;
   payload?: Array<{ value: number }>;
@@ -232,8 +235,8 @@ export default function Analytics() {
                   <div className={`w-10 h-10 rounded-xl ${card.bg} flex items-center justify-center mb-3`}>
                     <card.icon className={`w-5 h-5 ${card.color}`} />
                   </div>
-                  <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-0.5">{card.label}</p>
-                  <p className="text-xl font-display font-bold text-foreground truncate">{card.value}</p>
+                  <p className="text-sm text-muted-foreground font-medium mb-0.5">{card.label}</p>
+                  <p className="text-xl font-display font-bold text-foreground break-words">{card.value}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">{card.sub}</p>
                 </CardContent>
               </Card>
@@ -258,7 +261,7 @@ export default function Analytics() {
                     <BarChart data={monthlyData} margin={{ top: 4, right: 0, left: -16, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
                       <XAxis dataKey="month" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => `$${v}`} />
+                      <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} axisLine={false} tickLine={false} tickFormatter={v => `$${v}`} />
                       <Tooltip content={<MonthTooltip />} cursor={{ fill: "hsl(var(--muted)/0.4)" }} />
                       <Bar dataKey="total" radius={[8, 8, 0, 0]} fill="hsl(var(--primary))" maxBarSize={52} />
                     </BarChart>
@@ -291,7 +294,7 @@ export default function Analytics() {
                         iconType="circle"
                         iconSize={8}
                         formatter={(value) => (
-                          <span style={{ color: "hsl(var(--muted-foreground))", fontSize: 11 }}>{value}</span>
+                          <span style={{ color: "hsl(var(--muted-foreground))", fontSize: 12 }}>{value}</span>
                         )}
                       />
                     </PieChart>
@@ -328,6 +331,7 @@ export default function Analytics() {
                     return (
                       <div key={category} className="flex items-start gap-3">
                         <div
+                          aria-hidden="true"
                           className="w-9 h-9 rounded-xl flex items-center justify-center text-sm font-bold shrink-0 mt-0.5"
                           style={{ background: getCategoryColor(category) + "22", color: getCategoryColor(category) }}
                         >
@@ -348,23 +352,25 @@ export default function Analytics() {
                                     onChange={e => setEditValue(e.target.value)}
                                     onKeyDown={e => e.key === "Escape" && setEditingCategory(null)}
                                     autoFocus
-                                    className="w-20 h-6 text-xs border border-border rounded-md px-2 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                                    aria-label={`${category} monthly limit in dollars`}
+                                    className="w-20 h-8 coarse:h-11 text-sm border border-input rounded-md px-2 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                                     data-testid={`input-budget-${category}`}
                                   />
-                                  <button type="submit" className="p-1 rounded hover:bg-muted text-emerald-500" title="Save">
+                                  <button type="submit" className={clsx(ICON_BTN, "text-emerald-700 dark:text-emerald-400")} title="Save" aria-label={`Save ${category} limit`}>
                                     <Check className="w-3.5 h-3.5" />
                                   </button>
                                   {budget && (
                                     <button
                                       type="button"
                                       onClick={() => { deleteBudget.mutate(budget.id); setEditingCategory(null); }}
-                                      className="p-1 rounded hover:bg-muted text-rose-500"
+                                      className={clsx(ICON_BTN, "text-rose-700 dark:text-rose-400")}
                                       title="Remove limit"
+                                      aria-label={`Remove ${category} limit`}
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
                                     </button>
                                   )}
-                                  <button type="button" onClick={() => setEditingCategory(null)} className="p-1 rounded hover:bg-muted text-muted-foreground" title="Cancel">
+                                  <button type="button" onClick={() => setEditingCategory(null)} className={clsx(ICON_BTN, "text-muted-foreground")} title="Cancel" aria-label="Cancel editing limit">
                                     <X className="w-3.5 h-3.5" />
                                   </button>
                                 </form>
@@ -372,7 +378,7 @@ export default function Analytics() {
                                 <>
                                   <span className={clsx(
                                     "text-xs font-medium",
-                                    isOver ? "text-rose-500" : isNear ? "text-amber-500" : "text-muted-foreground"
+                                    isOver ? "text-rose-700 dark:text-rose-400" : isNear ? "text-amber-800 dark:text-amber-400" : "text-muted-foreground"
                                   )}>
                                     {formatCurrency(spent)}
                                     {limit !== null && (
@@ -381,11 +387,12 @@ export default function Analytics() {
                                   </span>
                                   <button
                                     onClick={() => startEditing(category)}
-                                    className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                                    className={clsx(ICON_BTN, "text-muted-foreground hover:text-foreground transition-colors")}
                                     title={limit !== null ? "Edit limit" : "Set limit"}
+                                    aria-label={`${limit !== null ? "Edit" : "Set"} ${category} limit`}
                                     data-testid={`button-budget-edit-${category}`}
                                   >
-                                    {limit !== null ? <Pencil className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
+                                    {limit !== null ? <Pencil className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
                                   </button>
                                 </>
                               )}
@@ -403,13 +410,13 @@ export default function Analytics() {
                                 />
                               </div>
                               {isOver && (
-                                <p className="text-[10px] text-rose-500 mt-0.5">
+                                <p className="text-xs text-rose-700 dark:text-rose-400 mt-0.5">
                                   Over by {formatCurrency(spent - limit)} this month
                                 </p>
                               )}
                             </>
                           ) : (
-                            <p className="text-xs text-muted-foreground/60">No limit set — click + to add one</p>
+                            <p className="text-xs text-muted-foreground">No limit set. Use the + button to add one.</p>
                           )}
                         </div>
                       </div>
@@ -439,6 +446,7 @@ export default function Analytics() {
                       return (
                         <div key={billId} className="flex items-center gap-3">
                           <div
+                            aria-hidden="true"
                             className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0"
                             style={{ background: getCategoryColor(bill?.category ?? "Other") + "22", color: getCategoryColor(bill?.category ?? "Other") }}
                           >
@@ -494,7 +502,8 @@ export default function Analytics() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="rounded-lg gap-1.5 text-muted-foreground shrink-0"
+                        className="rounded-lg gap-1.5 text-muted-foreground shrink-0 coarse:h-11"
+                        aria-label={`Reopen ${bill.name}`}
                         disabled={reopenBill.isPending}
                         onClick={() => {
                           if (window.confirm(`Reopen ${bill.name}? It returns to the dashboard with its next cycle queued.`)) {

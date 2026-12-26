@@ -22,6 +22,7 @@ import { EditBillDialog } from "@/components/edit-bill-dialog";
 import { isDueSoon, formatRelativeDue } from "@/lib/bill-status";
 import { canPayAhead } from "@/lib/month-budget";
 import { formatCurrency } from "@/lib/utils";
+import { AUTO_BADGE, STATUS_BADGE } from "@/lib/status-style";
 
 export type SortConfig = {
   key: string;
@@ -61,14 +62,10 @@ function SortIcon({ column, sortConfig }: { column: string; sortConfig: SortConf
 
 /** Paid is a state of the current cycle; urgency only applies to what is still unpaid. */
 function getStatusDisplay(item: BillStatusItem): { label: string; className: string } {
-  if (item.status === "overdue") {
-    return { label: "Overdue", className: "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/30" };
-  }
-  if (item.status === "paid") {
-    return { label: "Paid", className: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30" };
-  }
+  if (item.status === "overdue") return { label: "Overdue", className: STATUS_BADGE.overdue };
+  if (item.status === "paid") return { label: "Paid", className: STATUS_BADGE.paid };
   return isDueSoon(item.bill, item.dueDate, new Date())
-    ? { label: "Due soon", className: "bg-amber-500/10 text-amber-800 dark:text-amber-400 border-amber-500/30" }
+    ? { label: "Due soon", className: STATUS_BADGE.pending }
     : { label: "Upcoming", className: "text-muted-foreground bg-background border-border" };
 }
 
@@ -253,8 +250,9 @@ interface BillTableProps {
 // across Dashboard re-renders — otherwise every search keystroke would remount
 // the whole table subtree instead of diffing it.
 //
-// Below `md` each bill is a card (the table's 6 columns can't fit a phone, and
-// the actions column used to scroll off-screen). From `md` up it's a table.
+// Below `xl` (1280px) each bill is a card: the table needs about 880px of
+// content width, and the sidebar plus page padding leave less than that on
+// phones, tablets and small laptops. From `xl` up it's a table.
 export function BillTable({
   items,
   title,
@@ -294,7 +292,7 @@ export function BillTable({
       <div className="px-4 md:px-6 py-3 md:py-4 border-b border-border flex flex-wrap justify-between items-center gap-2 bg-muted/30">
         <h2 className="text-lg font-display font-bold">{title}</h2>
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 md:hidden">
+          <div className="flex items-center gap-1 xl:hidden">
             <label htmlFor={sortId} className="sr-only">Sort {title}</label>
             <select
               id={sortId}
@@ -329,7 +327,7 @@ export function BillTable({
 
       {/* Phone layout: one card per bill, primary action always in reach */}
       {items.length > 0 && (
-        <ul className="md:hidden divide-y divide-border/60">
+        <ul className="xl:hidden divide-y divide-border/60">
           {items.map((item) => (
             <li key={item.bill.id} className="group p-4 space-y-3">
               <div className="flex items-start justify-between gap-3">
@@ -340,7 +338,7 @@ export function BillTable({
                   >
                     <span>{item.bill.name}</span>
                     {item.bill.isAutoPay && (
-                      <Badge variant="outline" className="h-5 text-xs bg-primary/5 text-primary border-primary/20">Auto</Badge>
+                      <Badge variant="outline" className={clsx("h-5 text-xs", AUTO_BADGE)}>Auto</Badge>
                     )}
                   </button>
                   <div className="text-xs text-muted-foreground mt-0.5">{item.bill.category}</div>
@@ -361,7 +359,7 @@ export function BillTable({
 
       {/* Tablet and desktop layout */}
       {items.length > 0 && (
-        <div className="hidden md:block">
+        <div className="hidden xl:block">
           <Table>
             <caption className="sr-only">{title}</caption>
             <TableHeader>
@@ -386,7 +384,7 @@ export function BillTable({
                     >
                       <span className="group-hover/name:underline underline-offset-2">{item.bill.name}</span>
                       {item.bill.isAutoPay && (
-                        <Badge variant="outline" className="h-5 text-xs bg-primary/5 text-primary border-primary/20">Auto</Badge>
+                        <Badge variant="outline" className={clsx("h-5 text-xs", AUTO_BADGE)}>Auto</Badge>
                       )}
                     </button>
                     <div className="2xl:hidden text-xs font-normal text-muted-foreground">{item.bill.category}</div>
