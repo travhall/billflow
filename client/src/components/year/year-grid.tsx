@@ -15,7 +15,7 @@ interface YearGridProps {
   current: string;
   rows: MonthRow[];
   schedule: PaySchedule | null | undefined;
-  onPay: (row: MonthRow, anchor: HTMLElement) => void;
+  onPay: (row: MonthRow, opener: HTMLElement) => void;
   onOpen: (bill: Bill) => void;
 }
 

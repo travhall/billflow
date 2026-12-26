@@ -10,7 +10,7 @@ import type { ComingUpItem, MonthRow } from "@/lib/year-model";
 
 interface RowActions {
   today: Date;
-  onPay: (row: MonthRow, anchor: HTMLElement) => void;
+  onPay: (row: MonthRow, opener: HTMLElement) => void;
   onOpen: (row: MonthRow) => void;
 }
 

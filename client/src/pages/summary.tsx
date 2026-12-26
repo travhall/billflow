@@ -109,7 +109,7 @@ export default function Summary() {
   const yearly = yearlyAhead(bills, payments, today);
   const actions = {
     today,
-    onPay: (row: MonthRow, anchor: HTMLElement) => openPay(row.bill, row.dueDate, row.paymentId, anchor),
+    onPay: (row: MonthRow, opener: HTMLElement) => openPay(row.bill, row.dueDate, row.paymentId, opener),
     onOpen: (row: MonthRow) => setHistoryBill(row.bill),
   };
 

@@ -1,16 +1,15 @@
 import { create } from "zustand";
 import { type Bill, type Payment } from "@shared/schema";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
-import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { ToastAction } from "@/components/ui/toast";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { canOfferUndo, undoPayment } from "@/lib/undo-payment";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { createPaymentRequest, updatePaymentRequest, markPaidAndResetRequest, resetPaymentRequest } from "@/hooks/use-payments";
 import { recordFinalPaymentRequest } from "@/hooks/use-bills";
 import { queryClient } from "@/lib/queryClient";
@@ -24,9 +23,9 @@ interface MarkPaidState {
   bill: Bill | null;
   dueDate: Date | null;
   paymentId: number | undefined;
-  /** The button that asked, so wide screens can open beside it. */
-  anchor: HTMLElement | null;
-  openDialog: (bill: Bill, dueDate: Date, paymentId?: number, anchor?: HTMLElement) => void;
+  /** The button that asked, so focus can go back to it. */
+  opener: HTMLElement | null;
+  openDialog: (bill: Bill, dueDate: Date, paymentId?: number, opener?: HTMLElement) => void;
   closeDialog: () => void;
 }
 
@@ -35,13 +34,13 @@ export const useMarkPaidDialog = create<MarkPaidState>((set) => ({
   bill: null,
   dueDate: null,
   paymentId: undefined,
-  anchor: null,
-  openDialog: (bill, dueDate, paymentId, anchor) => set({ isOpen: true, bill, dueDate, paymentId, anchor: anchor ?? null }),
-  closeDialog: () => set({ isOpen: false, bill: null, dueDate: null, paymentId: undefined, anchor: null }),
+  opener: null,
+  openDialog: (bill, dueDate, paymentId, opener) => set({ isOpen: true, bill, dueDate, paymentId, opener: opener ?? null }),
+  closeDialog: () => set({ isOpen: false, bill: null, dueDate: null, paymentId: undefined, opener: null }),
 }));
 
 export function MarkPaidDialog() {
-  const { isOpen, bill, dueDate, paymentId, anchor, closeDialog } = useMarkPaidDialog();
+  const { isOpen, bill, dueDate, paymentId, opener, closeDialog } = useMarkPaidDialog();
   const wide = useMediaQuery("(min-width: 640px)");
   const { toast } = useToast();
 
@@ -52,7 +51,6 @@ export function MarkPaidDialog() {
   const [afterPay, setAfterPay] = useState<"next" | "none" | "final">("next");
   const [isPending, setIsPending] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
-  const anchorRect = useRef<DOMRect | null>(null);
   const resetCycle = afterPay === "next";
   const isFinal = afterPay === "final";
 
@@ -305,45 +303,23 @@ export function MarkPaidDialog() {
     );
   }
 
-  if (anchor) {
-    // Saving removes the row's Pay button before the popover closes, so hold its last position.
-    const virtualAnchor = {
-      getBoundingClientRect: () => {
-        if (anchor.isConnected) anchorRect.current = anchor.getBoundingClientRect();
-        return anchorRect.current ?? anchor.getBoundingClientRect();
-      },
-    };
-    return (
-      <Popover open={isOpen} onOpenChange={onOpenChange} modal>
-        <PopoverAnchor virtualRef={{ current: virtualAnchor }} />
-        <PopoverContent
-          side="left"
-          collisionPadding={8}
-          onCloseAutoFocus={event => {
-            // There is no PopoverTrigger to return to. A paid row's button is gone, so use the heading.
-            event.preventDefault();
-            (anchor.isConnected ? anchor : document.querySelector<HTMLElement>("main h1"))?.focus();
-          }}
-          aria-label={`${title}: ${bill.name}`}
-          className="max-h-[var(--radix-popover-content-available-height)] w-[380px] overflow-y-auto rounded-xl"
-        >
-          <p className="font-bold">{title}</p>
-          <p className="text-sm text-muted-foreground">{summary}</p>
-          {form}
-        </PopoverContent>
-      </Popover>
-    );
-  }
-
   return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto rounded-xl bg-card sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{summary}</DialogDescription>
-        </DialogHeader>
-        {form}
-      </DialogContent>
-    </Dialog>
+    <Sheet open={isOpen} onOpenChange={onOpenChange}>
+      <SheetContent
+        side="right"
+        className="w-full overflow-y-auto p-0 sm:max-w-[480px]"
+        onCloseAutoFocus={event => {
+          // There is no SheetTrigger to return to. A paid row's button is gone, so use the heading.
+          event.preventDefault();
+          (opener?.isConnected ? opener : document.querySelector<HTMLElement>("main h1"))?.focus();
+        }}
+      >
+        <SheetHeader className="border-b border-border p-6 text-left">
+          <SheetTitle className="text-xl font-bold">{title}</SheetTitle>
+          <SheetDescription>{summary}</SheetDescription>
+        </SheetHeader>
+        <div className="p-6 pt-4">{form}</div>
+      </SheetContent>
+    </Sheet>
   );
 }

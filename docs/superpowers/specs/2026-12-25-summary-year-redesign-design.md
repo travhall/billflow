@@ -14,7 +14,7 @@ month, over a year**. Pay cycles stay visible but are not the main axis.
 - See what is left this month, and what is coming, without scrolling past solved problems.
 - See a rolling twelve months at once, including which months are heavy and why.
 - Keep pay cycles visible.
-- Replace modal-for-everything with a popover and side sheets.
+- Replace modal-for-everything with side sheets.
 - Keep the features listed under "Done means" reachable.
 
 ## Non-goals
@@ -137,7 +137,7 @@ shows no dates. Year colors a month's dates when it has more paydays than usual 
 
 ## Overlays
 
-- **Mark as Paid:** popover beside the button; bottom sheet on phones. Same fields as today:
+- **Mark as Paid:** side sheet; bottom sheet on phones. Same fields as today:
   amount, date paid, confirmation number, and queue next / don't queue / final payment. Keeps
   the Auto Pay warning.
 - **Undo:** a toast offers Undo only when it can restore the data exactly, including removing a
@@ -158,7 +158,7 @@ action. Colors live in theme tokens.
 |---|---|---|---|
 | `bg` | page | `#f4f5f1` | `#15171c` |
 | `surface` | cards, header | `#ffffff` | `#1d2027` |
-| `panel` | popovers, sheets | `#ffffff` | `#252933` |
+| `panel` | menus, sheets | `#ffffff` | `#252933` |
 | `ink` | text | `#23262d` | `#dde0e6` |
 | `muted` | secondary text | `#5f6470` | `#9ca2ae` |
 | `line` | borders, dividers | `#e6e8e1` | `#2f333e` |

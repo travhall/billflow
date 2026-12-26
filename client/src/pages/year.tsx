@@ -90,7 +90,7 @@ export default function Year() {
         current={current}
         rows={rows}
         schedule={schedule}
-        onPay={(row, anchor) => openPay(row.bill, row.dueDate, row.paymentId, anchor)}
+        onPay={(row, opener) => openPay(row.bill, row.dueDate, row.paymentId, opener)}
         onOpen={setHistoryBill}
       />
 
