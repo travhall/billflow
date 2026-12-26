@@ -42,7 +42,7 @@ function MonthTooltip({ active, payload, label }: CustomTooltipProps) {
   return (
     <div className="bg-card border border-border rounded-xl px-4 py-2 shadow-xl text-sm">
       <p className="font-semibold text-foreground mb-1">{label}</p>
-      <p className="text-primary font-display font-bold">{formatCurrency(payload[0].value)}</p>
+      <p className="text-mark font-display font-bold">{formatCurrency(payload[0].value)}</p>
     </div>
   );
 }
@@ -52,7 +52,7 @@ function PieTooltip({ active, payload }: { active?: boolean; payload?: Array<{ n
   return (
     <div className="bg-card border border-border rounded-xl px-4 py-2 shadow-xl text-sm">
       <p className="font-semibold text-foreground">{payload[0].name}</p>
-      <p className="text-primary font-display font-bold">{formatCurrency(payload[0].value)}</p>
+      <p className="text-mark font-display font-bold">{formatCurrency(payload[0].value)}</p>
     </div>
   );
 }
@@ -206,8 +206,8 @@ export default function Analytics() {
   }
 
   const summaryCards = [
-    { label: "Total Spent", value: formatCurrency(totalSpent), icon: DollarSign, sub: "All time", color: "text-primary", bg: "bg-primary/10" },
-    { label: "This Year", value: formatCurrency(totalThisYear), icon: Calendar, sub: String(thisYear), color: "text-violet-500", bg: "bg-violet-500/10" },
+    { label: "Total Spent", value: formatCurrency(totalSpent), icon: DollarSign, sub: "All time", color: "text-mark", bg: "bg-primary/10" },
+    { label: "This Year", value: formatCurrency(totalThisYear), icon: Calendar, sub: String(thisYear), color: "text-mark", bg: "bg-now" },
     { label: "Monthly Average", value: formatCurrency(avgMonthly), icon: TrendingUp, sub: "Last 6 months", color: "text-emerald-500", bg: "bg-emerald-500/10" },
     { label: "Top Bill", value: topBillName, icon: Award, sub: topBillAmount > 0 ? formatCurrency(topBillAmount) + " total" : "No data", color: "text-amber-500", bg: "bg-amber-500/10" },
   ];
@@ -263,7 +263,7 @@ export default function Analytics() {
                       <XAxis dataKey="month" tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} axisLine={false} tickLine={false} />
                       <YAxis tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 12 }} axisLine={false} tickLine={false} tickFormatter={v => `$${v}`} />
                       <Tooltip content={<MonthTooltip />} cursor={{ fill: "hsl(var(--muted)/0.4)" }} />
-                      <Bar dataKey="total" radius={[8, 8, 0, 0]} fill="hsl(var(--primary))" maxBarSize={52} />
+                      <Bar dataKey="total" radius={[8, 8, 0, 0]} fill="hsl(var(--brand))" maxBarSize={52} />
                     </BarChart>
                   </ResponsiveContainer>
                 )}

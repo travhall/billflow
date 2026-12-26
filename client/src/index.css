@@ -3,25 +3,26 @@
 @tailwind utilities;
 
 :root {
-  --font-body: 'Inter', sans-serif;
-  --font-display: 'Space Grotesk', sans-serif;
+  --font-body: 'Spline Sans', system-ui, sans-serif;
+  --font-display: 'Spline Sans', system-ui, sans-serif;
+  --font-mono: 'Spline Sans Mono', ui-monospace, monospace;
 
   /* HSL Values for easy manipulation */
-  /* Indigo/Violet Theme - Trustworthy & Modern */
-  --background: 220 30% 98%;
-  --foreground: 224 71% 4%;
+  /* Signal: warm paper and ink, lime for actions. Lime is a fill or outline, never text. */
+  --background: 75 16.7% 95.3%;
+  --foreground: 222 12.5% 15.7%;
   
-  --primary: 262 80% 50%;
-  --primary-foreground: 210 40% 98%;
+  --primary: 71.9 70.6% 72%;
+  --primary-foreground: 74 55.6% 10.6%;
   
-  --secondary: 220 14% 94%;
-  --secondary-foreground: 220.9 39.3% 11%;
+  --secondary: 72 21.7% 95.5%;
+  --secondary-foreground: 222 12.5% 15.7%;
   
-  --muted: 220 14% 96%;
-  --muted-foreground: 220 9% 38%;
+  --muted: 72 21.7% 95.5%;
+  --muted-foreground: 222.4 8.2% 40.6%;
   
-  --accent: 262 80% 96%;
-  --accent-foreground: 262 80% 50%;
+  --accent: 72 21.7% 95.5%;
+  --accent-foreground: 222 12.5% 15.7%;
   
   --destructive: 0 84% 60%;
   --destructive-foreground: 210 40% 98%;
@@ -29,62 +30,76 @@
   --success: 142 71% 45%;
   --warning: 38 92% 50%;
 
-  --border: 220 13% 91%;
-  --input: 220 13% 91%;
-  --ring: 262 80% 50%;
+  --border: 77.1 13.2% 89.6%;
+  --input: 77.1 13.2% 89.6%;
+  --ring: 221.3 13.1% 23.9%;
   
   --radius: 0.75rem;
 
   --card: 0 0% 100%;
-  --card-foreground: 224 71% 4%;
+  --card-foreground: 222 12.5% 15.7%;
   --popover: 0 0% 100%;
-  --popover-foreground: 224 71% 4%;
-  --sidebar: 0 0% 98%;
-  --sidebar-foreground: 240 5.3% 26.1%;
-  --sidebar-primary: 262 80% 50%;
-  --sidebar-primary-foreground: 0 0% 98%;
-  --sidebar-accent: 240 4.8% 95.9%;
-  --sidebar-accent-foreground: 240 5.9% 10%;
-  --sidebar-border: 220 13% 91%;
-  --sidebar-ring: 262 80% 50%;
+  --popover-foreground: 222 12.5% 15.7%;
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  --brand: 221.3 13.1% 23.9%;
+  --mark: 71.5 60.9% 25.1%;
+  --sel: 71.4 50.7% 57.1%;
+  --now: 71.5 61.9% 91.8%;
+  --paid: 219 9.8% 40%;
+  --due: 28.1 100% 30.6%;
 }
 
 .dark {
-  --background: 240 10% 4%;
-  --foreground: 0 0% 98%;
+  --background: 222.9 14.3% 9.6%;
+  --foreground: 220 15.3% 88.4%;
  
-  --primary: 262 80% 60%;
-  --primary-foreground: 210 40% 98%;
+  --primary: 75.7 52.5% 68.6%;
+  --primary-foreground: 76.7 40.9% 8.6%;
  
-  --secondary: 240 3.7% 15.9%;
-  --secondary-foreground: 0 0% 98%;
+  --secondary: 222.9 15.2% 18%;
+  --secondary-foreground: 220 15.3% 88.4%;
  
-  --muted: 240 3.7% 15.9%;
-  --muted-foreground: 240 5% 64.9%;
+  --muted: 222.9 15.2% 18%;
+  --muted-foreground: 220 10% 64.7%;
  
-  --accent: 240 3.7% 15.9%;
-  --accent-foreground: 0 0% 98%;
+  --accent: 222.9 15.2% 18%;
+  --accent-foreground: 220 15.3% 88.4%;
  
   --destructive: 0 62.8% 30.6%;
   --destructive-foreground: 210 40% 98%;
  
-  --border: 240 3.7% 22%;
-  --input: 240 3.7% 40%;
-  --ring: 262 80% 60%;
+  --border: 224 13.8% 21.4%;
+  --input: 224 13.8% 21.4%;
+  --ring: 75.7 52.5% 68.6%;
 
-  --card: 240 10% 9%;
-  --card-foreground: 0 0% 98%;
-  --popover: 240 10% 9%;
-  --popover-foreground: 0 0% 98%;
+  --card: 222 14.7% 13.3%;
+  --card-foreground: 220 15.3% 88.4%;
+  --popover: 222.9 15.9% 17.3%;
+  --popover-foreground: 220 15.3% 88.4%;
 
-  --sidebar: 240 5.9% 10%;
-  --sidebar-foreground: 240 4.8% 95.9%;
-  --sidebar-primary: 262 80% 60%;
-  --sidebar-primary-foreground: 0 0% 98%;
-  --sidebar-accent: 240 3.7% 15.9%;
-  --sidebar-accent-foreground: 240 4.8% 95.9%;
-  --sidebar-border: 240 3.7% 15.9%;
-  --sidebar-ring: 262 80% 60%;
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  --brand: 75.7 52.5% 68.6%;
+  --mark: 75.7 52.5% 68.6%;
+  --sel: 75.2 31.4% 46.9%;
+  --now: 84 18.5% 15.9%;
+  --paid: 219.2 14.1% 63.9%;
+  --due: 32.4 100% 68%;
 }
 
 @layer base {

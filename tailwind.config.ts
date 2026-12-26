@@ -52,6 +52,12 @@ export default {
           border: "var(--destructive-border)",
         },
         ring: "hsl(var(--ring) / <alpha-value>)",
+        mark: "hsl(var(--mark) / <alpha-value>)",
+        sel: "hsl(var(--sel) / <alpha-value>)",
+        now: "hsl(var(--now) / <alpha-value>)",
+        paid: "hsl(var(--paid) / <alpha-value>)",
+        due: "hsl(var(--due) / <alpha-value>)",
+        brand: "hsl(var(--brand) / <alpha-value>)",
         chart: {
           "1": "hsl(var(--chart-1) / <alpha-value>)",
           "2": "hsl(var(--chart-2) / <alpha-value>)",

@@ -72,7 +72,7 @@ export function StatsCards({ totalDue, totalPaid, totalPending, overdueCount, mo
               aria-valuenow={percentPaid}
             >
               <div
-                className="h-full bg-gradient-to-r from-primary to-violet-400 transition-[width] duration-700 ease-out"
+                className="h-full bg-gradient-to-r from-primary to-sel transition-[width] duration-700 ease-out"
                 style={{ width: `${percentPaid}%` }}
               />
             </div>

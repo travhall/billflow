@@ -380,7 +380,7 @@ export function BillTable({
                   <TableCell className="pl-6 font-medium text-foreground">
                     <button
                       onClick={() => onShowHistory(item.bill)}
-                      className="flex items-center gap-2 hover:text-primary transition-colors text-left group/name"
+                      className="flex items-center gap-2 hover:text-mark transition-colors text-left group/name"
                     >
                       <span className="group-hover/name:underline underline-offset-2">{item.bill.name}</span>
                       {item.bill.isAutoPay && (

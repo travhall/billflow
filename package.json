@@ -21,6 +21,7 @@
   "dependencies": {
     "@hookform/resolvers": "^5.7.1",
     "@jridgewell/trace-mapping": "^0.3.31",
+    "@phosphor-icons/react": "^2.1.10",
     "@radix-ui/react-accordion": "^1.2.20",
     "@radix-ui/react-alert-dialog": "^1.1.23",
     "@radix-ui/react-aspect-ratio": "^1.1.15",

@@ -99,7 +99,7 @@ function MonthColumn({ monthDate, bills, payments, today, isCurrentMonth }: Mont
             <h3 className="text-lg font-display font-bold text-foreground">
               {format(monthDate, "MMMM yyyy")}
             </h3>
-            {isCurrentMonth && <p className="text-sm font-medium text-primary dark:text-violet-300">This month</p>}
+            {isCurrentMonth && <p className="text-sm font-medium text-mark">This month</p>}
           </div>
           <div className="text-right">
             <p className="text-xs text-muted-foreground mb-0.5">Total</p>
@@ -207,7 +207,7 @@ export default function Upcoming() {
         {/* Header */}
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-            <CalendarClock className="w-5 h-5 text-primary" />
+            <CalendarClock className="w-5 h-5 text-mark" />
           </div>
           <div>
             <h1 className="text-3xl font-display font-bold text-foreground">Upcoming Bills</h1>
@@ -226,7 +226,7 @@ export default function Upcoming() {
             <div className="flex items-start justify-between gap-4 mb-5">
               <div>
                 <div className="flex items-center gap-2 mb-0.5">
-                  <TrendingUp className="w-4 h-4 text-primary" aria-hidden="true" />
+                  <TrendingUp className="w-4 h-4 text-mark" aria-hidden="true" />
                   <p className="text-sm font-medium text-muted-foreground">6-month forecast</p>
                 </div>
                 <p className="text-2xl font-display font-bold text-foreground">{formatCurrency(totalForecast)}</p>

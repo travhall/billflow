@@ -204,7 +204,7 @@ export default function Dashboard() {
       {monthOffset > 0 && (
         <button
           onClick={() => setMonthOffset(0)}
-          className="mr-2 text-xs text-primary hover:underline coarse:min-h-11 coarse:px-2"
+          className="mr-2 text-xs text-mark hover:underline coarse:min-h-11 coarse:px-2"
           data-testid="button-current-month"
         >
           Current month
@@ -388,7 +388,7 @@ export default function Dashboard() {
             </span>
             <button
               onClick={() => { setSearchQuery(""); setStatusFilter("all"); setCategoryFilter("all"); }}
-              className="text-xs text-primary hover:underline"
+              className="text-xs text-mark hover:underline"
             >
               Clear filters
             </button>
@@ -399,7 +399,7 @@ export default function Dashboard() {
         {bills?.filter(b => !b.archived).length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="w-20 h-20 rounded-3xl bg-primary/10 flex items-center justify-center mb-6">
-              <CreditCard className="w-10 h-10 text-primary" />
+              <CreditCard className="w-10 h-10 text-mark" />
             </div>
             <h2 className="text-2xl font-display font-bold text-foreground mb-2">No bills yet</h2>
             <p className="text-muted-foreground max-w-sm mb-8">
@@ -495,7 +495,7 @@ export default function Dashboard() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="w-full h-8 text-xs gap-1.5 border-primary/40 text-primary hover:bg-primary/5"
+                    className="w-full h-8 text-xs gap-1.5 border-primary/40 text-mark hover:bg-primary/5"
                     onClick={() => sendTestNotification()}
                   >
                     <Bell className="w-3 h-3" /> Send Test Notification

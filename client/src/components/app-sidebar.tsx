@@ -24,10 +24,10 @@ export function AppSidebar() {
   return (
     <Sidebar collapsible="icon" className="border-r border-border bg-sidebar">
       <SidebarHeader className="p-4 border-b border-sidebar-border flex flex-row items-center gap-3 overflow-hidden">
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-violet-600 flex items-center justify-center shadow-lg shadow-primary/25 text-white shrink-0">
+        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-sel flex items-center justify-center shadow-lg shadow-primary/25 text-primary-foreground shrink-0">
           <Wallet className="w-6 h-6" />
         </div>
-        <h1 className="text-xl font-bold text-primary font-display truncate group-data-[collapsible=icon]:hidden">
+        <h1 className="text-xl font-bold text-mark font-display truncate group-data-[collapsible=icon]:hidden">
           BillFlow
         </h1>
       </SidebarHeader>
@@ -53,7 +53,7 @@ export function AppSidebar() {
                       >
                         <item.icon className={clsx(
                           "w-5 h-5 transition-colors shrink-0",
-                          isActive ? "text-primary" : "text-sidebar-foreground/70"
+                          isActive ? "text-mark" : "text-sidebar-foreground/70"
                         )} />
                         <span>{item.label}</span>
                       </Link>

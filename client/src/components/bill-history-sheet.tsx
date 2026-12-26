@@ -73,7 +73,7 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
         <SheetHeader className="px-6 py-5 border-b border-border bg-muted/30 pr-12">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-              <Receipt className="w-5 h-5 text-primary" />
+              <Receipt className="w-5 h-5 text-mark" />
             </div>
             <div className="min-w-0">
               <SheetTitle className="text-xl font-display font-bold truncate">{bill.name}</SheetTitle>
@@ -153,8 +153,8 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
                 <AreaChart data={trendData} margin={{ top: 4, right: 4, bottom: 0, left: 4 }}>
                   <defs>
                     <linearGradient id={`trendGrad-${bill.id}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+                      <stop offset="5%" stopColor="hsl(var(--brand))" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="hsl(var(--brand))" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <XAxis
@@ -168,11 +168,11 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
                   <Area
                     type="monotone"
                     dataKey="amount"
-                    stroke="hsl(var(--primary))"
+                    stroke="hsl(var(--brand))"
                     strokeWidth={2}
                     fill={`url(#trendGrad-${bill.id})`}
                     dot={false}
-                    activeDot={{ r: 4, fill: "hsl(var(--primary))" }}
+                    activeDot={{ r: 4, fill: "hsl(var(--brand))" }}
                   />
                 </AreaChart>
               </ResponsiveContainer>
