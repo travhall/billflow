@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useState, useEffect } from "react";
-import { createPaymentRequest, updatePaymentRequest, markPaidAndResetRequest, resetPaymentRequest } from "@/hooks/use-payments";
+import { recordPaymentRequest, updatePaymentRequest, markPaidAndResetRequest } from "@/hooks/use-payments";
 import { recordFinalPaymentRequest } from "@/hooks/use-bills";
 import { queryClient } from "@/lib/queryClient";
 import { api } from "@shared/routes";
@@ -116,44 +116,32 @@ export function MarkPaidDialog() {
         return;
       }
 
-      let savedPaymentId: number;
-
       if (!paymentId) {
-        // No existing payment record — create it first (unavoidable second
-        // request, since there's no id yet to mark-paid-and-reset against).
-        const created = await createPaymentRequest({
+        // No row yet: record and queue in one request that is safe to retry.
+        await recordPaymentRequest({
           billId: bill.id,
           amount,
           dueDate,
+          paidDate: new Date(paidDate),
+          confirmationNumber: confirmationNumber || undefined,
+          queueNext: resetCycle,
+        });
+      } else if (resetCycle) {
+        // Existing pending payment — mark paid and queue the next one in one
+        // atomic server-side transaction.
+        await markPaidAndResetRequest(paymentId, {
+          amount,
+          paidDate: new Date(paidDate),
+          confirmationNumber: confirmationNumber || undefined,
+        });
+      } else {
+        await updatePaymentRequest(paymentId, {
+          amount,
           paidDate: new Date(paidDate),
           status: "paid",
           notes: "",
           confirmationNumber: confirmationNumber || null,
         });
-        savedPaymentId = created.id;
-
-        if (resetCycle) {
-          await resetPaymentRequest(savedPaymentId);
-        }
-      } else {
-        // Existing pending payment — mark paid and (optionally) reset in one
-        // atomic server-side transaction.
-        savedPaymentId = paymentId;
-        if (resetCycle) {
-          await markPaidAndResetRequest(savedPaymentId, {
-            amount,
-            paidDate: new Date(paidDate),
-            confirmationNumber: confirmationNumber || undefined,
-          });
-        } else {
-          await updatePaymentRequest(savedPaymentId, {
-            amount,
-            paidDate: new Date(paidDate),
-            status: "paid",
-            notes: "",
-            confirmationNumber: confirmationNumber || null,
-          });
-        }
       }
 
       queryClient.invalidateQueries({ queryKey: [api.payments.list.path] });

@@ -7,6 +7,7 @@ import {
   monthHeadline,
   monthSummary,
   nextDue,
+  paymentState,
   setAsidePerMonth,
   windowMonths,
   withPaydays,
@@ -50,6 +51,22 @@ const paid = (due: string, over: Record<string, unknown> = {}): Payment =>
 
 const rowsFor = (bills: Bill[], payments: Payment[]) => buildRows(bills, payments, today);
 const monthsOf = (bills: Bill[], payments: Payment[]) => rowsFor(bills, payments).map(r => r.month);
+
+describe("nextDue after a short month", () => {
+  it("goes back to the bill's due day", () => {
+    expect(nextDue(bill({ dueDay: 31 }), [paid("2030-06-30")], today)?.dueDate).toEqual(new Date(2030, 6, 31));
+  });
+});
+
+describe("paymentState", () => {
+  it.each([
+    [pay("2030-06-14"), "overdue"],
+    [pay("2030-06-15"), "pending"],
+    [paid("2030-06-01"), "paid"],
+  ])("reads %# from the due date, not the stored status", (payment, state) => {
+    expect(paymentState(payment, today)).toBe(state);
+  });
+});
 
 describe("windowMonths", () => {
   it("covers three months back through eight ahead", () => {

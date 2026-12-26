@@ -6,10 +6,22 @@ import {
   type CategoryBudget, type PaySchedule, type InsertPaySchedule,
 } from "@shared/schema";
 import { eq, desc, inArray, and, ne, sql, notExists, isNotNull } from "drizzle-orm";
-import { getNextCycleDueDate, getNextOccurrenceDueDate } from "@shared/date-utils";
+import { fromCalendarDay, getNextCycleDueDate, getNextOccurrenceDueDate, toCalendarDay } from "@shared/date-utils";
 
-// Arbitrary constant identifying the Auto Pay backfill in pg_advisory_xact_lock.
+// Arbitrary constants identifying the Auto Pay backfill and per-bill payment
+// recording in pg_advisory_xact_lock.
 const BACKFILL_LOCK_KEY = 5100;
+const RECORD_LOCK_KEY = 5101;
+
+export type RecordPaymentInput = {
+  billId: number;
+  amount: string;
+  dueDate: Date;
+  paidDate: Date;
+  confirmationNumber?: string;
+  /** Also queue the next cycle's payment, in the same transaction. */
+  queueNext: boolean;
+};
 
 type Executor = Parameters<Parameters<typeof db.transaction>[0]>[0] | typeof db;
 
@@ -34,6 +46,8 @@ export interface IStorage {
   getPaymentsByBill(billId: number): Promise<Payment[]>;
   processAutoPay(): Promise<void>;
   createPayment(payment: InsertPayment): Promise<Payment>;
+  recordPayment(input: RecordPaymentInput): Promise<Payment>;
+  purgeBill(id: number): Promise<void>;
   updatePayment(id: number, updates: UpdatePaymentRequest): Promise<Payment>;
   deletePayment(id: number): Promise<void>;
   resetPayment(id: number): Promise<Payment>;
@@ -79,7 +93,7 @@ export class DatabaseStorage implements IStorage {
     const [payment] = await executor.insert(payments).values({
       billId: bill.id,
       amount: bill.defaultAmount,
-      dueDate,
+      dueDate: fromCalendarDay(dueDate),
       status: "pending",
     }).returning();
     return payment;
@@ -127,8 +141,8 @@ export class DatabaseStorage implements IStorage {
         if (scheduleChanged) {
           // Falls forward to the next occurrence when the payment's month is
           // no longer one (e.g. a monthly bill switched to every 6 months).
-          const correctedDueDate = getNextOccurrenceDueDate(updated, new Date(payment.dueDate));
-          if (correctedDueDate) patch.dueDate = correctedDueDate;
+          const correctedDueDate = getNextOccurrenceDueDate(updated, toCalendarDay(payment.dueDate));
+          if (correctedDueDate) patch.dueDate = fromCalendarDay(correctedDueDate);
         }
         if (Object.keys(patch).length > 0) {
           await db.update(payments).set(patch).where(eq(payments.id, payment.id));
@@ -146,6 +160,17 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
+  // Permanent, unlike deleteBill: for clearing out test or mistaken bills.
+  async purgeBill(id: number): Promise<void> {
+    await db.transaction(async (tx) => {
+      const [bill] = await tx.select().from(bills).where(eq(bills.id, id));
+      if (!bill) throw new Error("Bill not found");
+      if (!bill.archived) throw new Error("Only archived bills can be deleted permanently");
+      await tx.delete(payments).where(eq(payments.billId, id));
+      await tx.delete(bills).where(eq(bills.id, id));
+    });
+  }
+
   async getPayments(): Promise<Payment[]> {
     return await db.select().from(payments).orderBy(desc(payments.dueDate));
   }
@@ -159,7 +184,7 @@ export class DatabaseStorage implements IStorage {
     today.setHours(0, 0, 0, 0);
 
     const overduePending = allPayments.filter(
-      (p) => p.status !== "paid" && new Date(p.dueDate) < today
+      (p) => p.status !== "paid" && toCalendarDay(p.dueDate) < today
     );
 
     if (overduePending.length === 0) return;
@@ -195,6 +220,45 @@ export class DatabaseStorage implements IStorage {
     return newPayment;
   }
 
+  // A bill has one payment per month, so that row is what a submit refers to.
+  private async findPaymentInMonth(billId: number, day: Date, executor: Executor): Promise<Payment | undefined> {
+    const rows = await executor.select().from(payments).where(eq(payments.billId, billId));
+    return rows.find((p) => {
+      const due = toCalendarDay(p.dueDate);
+      return due.getFullYear() === day.getFullYear() && due.getMonth() === day.getMonth();
+    });
+  }
+
+  private async savePaid(input: Omit<RecordPaymentInput, "queueNext">, executor: Executor): Promise<Payment> {
+    const fields = {
+      amount: input.amount,
+      paidDate: input.paidDate,
+      status: "paid" as const,
+      confirmationNumber: input.confirmationNumber || null,
+    };
+    const day = toCalendarDay(input.dueDate);
+    const existing = await this.findPaymentInMonth(input.billId, day, executor);
+    const [saved] = existing
+      ? await executor.update(payments).set(fields).where(eq(payments.id, existing.id)).returning()
+      : await executor.insert(payments)
+          .values({ billId: input.billId, dueDate: fromCalendarDay(day), notes: "", ...fields })
+          .returning();
+    return saved;
+  }
+
+  // Pays a cycle the client saw no row for. Safe to repeat: a retry, double
+  // click or stale tab updates the same payment instead of adding another.
+  async recordPayment(input: RecordPaymentInput): Promise<Payment> {
+    return await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(${RECORD_LOCK_KEY}, ${input.billId})`);
+      const [bill] = await tx.select().from(bills).where(eq(bills.id, input.billId));
+      if (!bill) throw new Error("Bill not found");
+      const paid = await this.savePaid(input, tx);
+      if (input.queueNext) await this.resetPayment(paid.id, tx);
+      return paid;
+    });
+  }
+
   async updatePayment(id: number, updates: UpdatePaymentRequest): Promise<Payment> {
     const [updated] = await db.update(payments).set(updates).where(eq(payments.id, id)).returning();
     if (!updated) throw new Error("Payment not found");
@@ -218,13 +282,16 @@ export class DatabaseStorage implements IStorage {
     const [bill] = await executor.select().from(bills).where(eq(bills.id, payment.billId));
     if (!bill) throw new Error("Bill not found");
 
-    const currentDueDate = new Date(payment.dueDate);
-    const nextDueDate = getNextCycleDueDate(currentDueDate, bill.frequency, bill.intervalYears, bill.intervalMonths);
+    const nextDueDate = getNextCycleDueDate(toCalendarDay(payment.dueDate), bill.frequency, bill.intervalYears, bill.intervalMonths, bill.dueDay);
+
+    // Already paid ahead: that row is the next cycle.
+    const existingNext = await this.findPaymentInMonth(payment.billId, nextDueDate, executor);
+    if (existingNext) return existingNext;
 
     const [newPayment] = await executor.insert(payments).values({
       billId: payment.billId,
       amount: bill.defaultAmount,
-      dueDate: nextDueDate,
+      dueDate: fromCalendarDay(nextDueDate),
       status: "pending",
     }).returning();
 
@@ -253,24 +320,20 @@ export class DatabaseStorage implements IStorage {
       const [existing] = await tx.select().from(bills).where(eq(bills.id, billId));
       if (!existing) throw new Error("Bill not found");
 
-      const paidFields = {
-        amount: input.amount,
-        paidDate: input.paidDate,
-        status: "paid" as const,
-        confirmationNumber: input.confirmationNumber || null,
-      };
-
       let paid: Payment | undefined;
       if (input.paymentId !== undefined) {
         [paid] = await tx.update(payments)
-          .set(paidFields)
+          .set({
+            amount: input.amount,
+            paidDate: input.paidDate,
+            status: "paid",
+            confirmationNumber: input.confirmationNumber || null,
+          })
           .where(and(eq(payments.id, input.paymentId), eq(payments.billId, billId)))
           .returning();
         if (!paid) throw new Error("Payment not found");
       } else {
-        [paid] = await tx.insert(payments)
-          .values({ billId, dueDate: input.dueDate, notes: "", ...paidFields })
-          .returning();
+        paid = await this.savePaid({ billId, ...input }, tx);
       }
 
       await tx.delete(payments).where(and(
@@ -326,23 +389,14 @@ export class DatabaseStorage implements IStorage {
       }
 
       // If this payment was previously marked paid with "reset for next
-      // cycle", resetPayment() inserted a fresh pending payment for the same
-      // bill dated at the next cycle's due date. There is no direct link
-      // between the two rows, so find it by matching billId + status +
-      // the expected next due date, and remove it — mirroring what
-      // TEST_PLAN.md:55 documents as the expected Undo behavior.
-      const currentDueDate = new Date(payment.dueDate);
-      const expectedNextDueDate = getNextCycleDueDate(currentDueDate, bill.frequency, bill.intervalYears, bill.intervalMonths);
-
-      const candidateNextPayments = await tx.select().from(payments).where(
-        and(
-          eq(payments.billId, payment.billId),
-          eq(payments.status, "pending"),
-        )
-      );
-      const nextCyclePayment = candidateNextPayments.find(
-        (p) => new Date(p.dueDate).getTime() === expectedNextDueDate.getTime()
-      );
+      // cycle", resetPayment() queued a pending payment for the next cycle.
+      // There is no direct link between the two rows, so find it by the month
+      // it should be in and remove it — mirroring what TEST_PLAN.md:55
+      // documents as the expected Undo behavior. Matching the month rather
+      // than the exact timestamp copes with rows written at different hours.
+      const expectedNextDueDate = getNextCycleDueDate(toCalendarDay(payment.dueDate), bill.frequency, bill.intervalYears, bill.intervalMonths, bill.dueDay);
+      const inNextMonth = await this.findPaymentInMonth(payment.billId, expectedNextDueDate, tx);
+      const nextCyclePayment = inNextMonth?.status === "pending" ? inNextMonth : undefined;
 
       const [updated] = await tx.update(payments)
         .set({ status: "pending", paidDate: null })

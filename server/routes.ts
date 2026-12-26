@@ -73,6 +73,21 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  app.delete(api.bills.purge.path, async (req, res) => {
+    try {
+      await storage.purgeBill(Number(req.params.id));
+      res.status(204).send();
+    } catch (err) {
+      if (err instanceof Error && err.message === "Bill not found") {
+        return res.status(404).json({ message: err.message });
+      }
+      if (err instanceof Error && err.message.startsWith("Only archived")) {
+        return res.status(409).json({ message: err.message });
+      }
+      throw err;
+    }
+  });
+
   app.post(api.bills.finalPayment.path, async (req, res) => {
     try {
       const input = api.bills.finalPayment.input.parse(req.body);
@@ -119,6 +134,21 @@ export async function registerRoutes(
           message: err.issues[0].message,
           field: err.issues[0].path.join('.'),
         });
+      }
+      throw err;
+    }
+  });
+
+  app.post(api.payments.record.path, async (req, res) => {
+    try {
+      const input = api.payments.record.input.parse(req.body);
+      res.json(await storage.recordPayment(input));
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.issues[0].message, field: err.issues[0].path.join('.') });
+      }
+      if (err instanceof Error && err.message === "Bill not found") {
+        return res.status(404).json({ message: err.message });
       }
       throw err;
     }

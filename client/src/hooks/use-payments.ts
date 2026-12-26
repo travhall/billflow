@@ -16,15 +16,21 @@ export function usePayments() {
   });
 }
 
-// Raw request functions below (createPaymentRequest, updatePaymentRequest,
-// markPaidAndResetRequest, resetPaymentRequest) are the single source of
-// truth for hitting these endpoints. They have no standalone hook wrapper
-// because their only caller (mark-paid-dialog) chains 1-2 of them together
-// into one user action and fires its own single combined toast at the end —
-// a wrapper hook's own per-request toast would show alongside it.
-export async function createPaymentRequest(data: InsertPayment): Promise<Payment> {
-  const res = await fetch(api.payments.create.path, {
-    method: api.payments.create.method,
+// Raw request functions below (recordPaymentRequest, updatePaymentRequest,
+// markPaidAndResetRequest) are the single source of truth for hitting these
+// endpoints. They have no standalone hook wrapper because their only caller
+// (mark-paid-dialog) fires its own combined toast — a wrapper hook's own
+// per-request toast would show alongside it.
+export async function recordPaymentRequest(data: {
+  billId: number;
+  amount: string;
+  dueDate: Date;
+  paidDate: Date;
+  confirmationNumber?: string;
+  queueNext: boolean;
+}): Promise<Payment> {
+  const res = await fetch(api.payments.record.path, {
+    method: api.payments.record.method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
   });
@@ -32,7 +38,7 @@ export async function createPaymentRequest(data: InsertPayment): Promise<Payment
     const error = await res.json();
     throw new Error(error.message || "Failed to record payment");
   }
-  return api.payments.create.responses[201].parse(await res.json());
+  return api.payments.record.responses[200].parse(await res.json());
 }
 
 export async function updatePaymentRequest(id: number, data: Partial<InsertPayment>): Promise<Payment> {
@@ -64,12 +70,19 @@ export async function markPaidAndResetRequest(
   return await res.json();
 }
 
-export async function resetPaymentRequest(paymentId: number): Promise<Payment> {
-  const res = await fetch(buildUrl("/api/payments/:id/reset", { id: paymentId }), {
-    method: "POST",
+export function useDeletePayment() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(buildUrl(api.payments.delete.path, { id }), { method: api.payments.delete.method });
+      if (!res.ok) throw new Error("Failed to delete the payment");
+    },
+    onSuccess: () => toast({ title: "Payment Deleted", description: "It's gone from History and totals." }),
+    onError: (error: Error) => toast({ title: "Couldn't delete payment", description: error.message, variant: "destructive" }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [api.payments.list.path] }),
   });
-  if (!res.ok) throw new Error("Failed to reset billing cycle");
-  return (await res.json()) as Payment;
 }
 
 export function useRevertPayment() {

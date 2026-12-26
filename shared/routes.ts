@@ -49,6 +49,16 @@ export const api = {
         404: errorSchemas.notFound,
       },
     },
+    // Permanently delete an archived bill and all its payments.
+    purge: {
+      method: 'DELETE' as const,
+      path: '/api/bills/:id/permanent',
+      responses: {
+        204: z.void(),
+        404: errorSchemas.notFound,
+        409: errorSchemas.validation,
+      },
+    },
     // Record the bill's last payment and end the bill (archived, endedAt set).
     finalPayment: {
       method: 'POST' as const,
@@ -94,6 +104,24 @@ export const api = {
       responses: {
         201: z.custom<typeof payments.$inferSelect>(),
         400: errorSchemas.validation,
+      },
+    },
+    // Pay a cycle that has no row yet. Safe to repeat: one payment per bill per month.
+    record: {
+      method: 'POST' as const,
+      path: '/api/payments/record',
+      input: z.object({
+        billId: z.number().int(),
+        amount: z.string().min(1),
+        dueDate: z.coerce.date(),
+        paidDate: z.coerce.date(),
+        confirmationNumber: z.string().optional(),
+        queueNext: z.boolean(),
+      }),
+      responses: {
+        200: z.custom<typeof payments.$inferSelect>(),
+        400: errorSchemas.validation,
+        404: errorSchemas.notFound,
       },
     },
     update: {

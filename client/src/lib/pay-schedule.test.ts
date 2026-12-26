@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PaySchedule } from "@shared/schema";
-import { describeSchedule, paydaysFor } from "./pay-schedule";
+import { describeSchedule, paydaysFor, scheduleStatus } from "./pay-schedule";
 
 // The API serializes the stored day as a UTC instant, which is the previous
 // evening anywhere west of Greenwich.
@@ -20,5 +20,15 @@ describe("pay schedule anchor", () => {
 
   it("has no paydays without a schedule", () => {
     expect(paydaysFor(undefined, "2026-12")).toEqual([]);
+  });
+});
+
+describe("scheduleStatus", () => {
+  it("only offers to add a schedule once the server has said there is none", () => {
+    expect(scheduleStatus(undefined, false)).toBe("loading");
+    expect(scheduleStatus(undefined, true)).toBe("failed");
+    expect(scheduleStatus(null, false)).toBe("unset");
+    expect(scheduleStatus(biweekly, false)).toBe("set");
+    expect(scheduleStatus(biweekly, true)).toBe("set");
   });
 });

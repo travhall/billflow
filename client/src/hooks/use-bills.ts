@@ -128,6 +128,27 @@ export async function recordFinalPaymentRequest(
   return api.bills.finalPayment.responses[200].parse(await res.json());
 }
 
+export function usePurgeBill() {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(buildUrl(api.bills.purge.path, { id }), { method: api.bills.purge.method });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        throw new Error(error.message || "Failed to delete the bill");
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.bills.list.path] });
+      queryClient.invalidateQueries({ queryKey: [api.payments.list.path] });
+      toast({ title: "Bill Deleted", description: "The bill and its payments are gone for good." });
+    },
+    onError: (err: Error) => toast({ title: "Couldn't delete bill", description: err.message, variant: "destructive" }),
+  });
+}
+
 export function useReopenBill() {
   const queryClient = useQueryClient();
   const { toast } = useToast();

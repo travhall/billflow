@@ -21,6 +21,16 @@ export function paydaysFor(schedule: PaySchedule | null | undefined, month: stri
   return getPaydaysInMonth(toScheduleInput(schedule), year, monthNumber - 1);
 }
 
+/**
+ * "unset" means the server answered that there is no schedule. A request that
+ * failed or hasn't returned must not offer to add one: saving would overwrite.
+ */
+export function scheduleStatus(data: PaySchedule | null | undefined, isError: boolean): "loading" | "failed" | "unset" | "set" {
+  if (data) return "set";
+  if (data === null) return "unset";
+  return isError ? "failed" : "loading";
+}
+
 function ordinal(n: number): string {
   const suffix = ["th", "st", "nd", "rd"][n % 10 > 3 || [11, 12, 13].includes(n % 100) ? 0 : n % 10];
   return `${n}${suffix}`;

@@ -173,6 +173,12 @@ export function withPaydays(rows: MonthRow[], paydays: Date[], from: Date): Comi
   return items.concat(pending.map(date => ({ kind: "payday" as const, date })));
 }
 
+/** The stored status never turns "overdue" by itself, so lists read it from the due date. */
+export function paymentState(payment: Payment, today: Date): "paid" | "overdue" | "pending" {
+  if (isPaid(payment)) return "paid";
+  return isBefore(toDate(payment.dueDate), startOfDay(today)) ? "overdue" : "pending";
+}
+
 export type NextDue = { dueDate: Date; amount: string; paymentId?: number };
 
 /** What a bill owes next: its earliest unpaid payment, else its next unpaid occurrence. */
@@ -188,7 +194,7 @@ export function nextDue(bill: Bill, payments: Payment[], today: Date): NextDue |
   const thisMonth = startOfMonth(today);
   let dueDate = getNextOccurrenceDueDate(bill, thisMonth);
   while (dueDate && (dueDate < thisMonth || paidMonths.has(monthKey(dueDate)))) {
-    dueDate = getNextCycleDueDate(dueDate, bill.frequency, bill.intervalYears, bill.intervalMonths);
+    dueDate = getNextCycleDueDate(dueDate, bill.frequency, bill.intervalYears, bill.intervalMonths, bill.dueDay);
   }
   return dueDate ? { dueDate, amount: bill.defaultAmount, paymentId: undefined } : null;
 }

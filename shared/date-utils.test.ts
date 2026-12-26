@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getDueDateForMonth, getNextCycleDueDate, getNextOccurrenceDueDate, isEveryMonth, describeFrequency } from "./date-utils";
+import { getDueDateForMonth, getNextCycleDueDate, getNextOccurrenceDueDate, isEveryMonth, describeFrequency, getPaydaysInMonth, toCalendarDay, fromCalendarDay } from "./date-utils";
 
 describe("getNextCycleDueDate", () => {
   it("clamps Jan 31 monthly rollover to Feb 28 in a non-leap year", () => {
@@ -24,6 +24,36 @@ describe("getNextCycleDueDate", () => {
   it("defaults to +1 year when intervalYears is null/undefined", () => {
     const next = getNextCycleDueDate(new Date(2028, 0, 15), "yearly", null);
     expect(next.getFullYear()).toBe(2029);
+  });
+});
+
+describe("getNextCycleDueDate with the bill's due day", () => {
+  it("returns to the 31st after a short month", () => {
+    const feb = getNextCycleDueDate(new Date(2027, 0, 31), "monthly", null, null, 31);
+    expect(feb).toEqual(new Date(2027, 1, 28));
+    expect(getNextCycleDueDate(feb, "monthly", null, null, 31)).toEqual(new Date(2027, 2, 31));
+  });
+
+  it("returns a yearly Feb 29 bill to the 29th in a leap year", () => {
+    expect(getNextCycleDueDate(new Date(2027, 1, 28), "yearly", 1, null, 29)).toEqual(new Date(2028, 1, 29));
+  });
+});
+
+describe("calendar days", () => {
+  it("reads a stored timestamp as its UTC calendar day", () => {
+    expect(toCalendarDay(new Date(Date.UTC(2027, 0, 1)))).toEqual(new Date(2027, 0, 1));
+    expect(toCalendarDay(new Date(Date.UTC(2027, 0, 1, 6)))).toEqual(new Date(2027, 0, 1));
+  });
+
+  it("stores a calendar day at UTC midnight", () => {
+    expect(fromCalendarDay(new Date(2027, 0, 1)).toISOString()).toBe("2027-01-01T00:00:00.000Z");
+  });
+});
+
+describe("getPaydaysInMonth", () => {
+  it("lists a day once when two paydays clamp to the end of February", () => {
+    const paydays = getPaydaysInMonth({ type: "monthly", daysOfMonth: [30, 31] }, 2027, 1);
+    expect(paydays).toEqual([new Date(2027, 1, 28)]);
   });
 });
 

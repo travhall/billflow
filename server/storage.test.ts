@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+// A US timezone, where reading stored UTC days with local getters goes wrong.
+vi.hoisted(() => { process.env.TZ = "America/Chicago"; });
+
 // storage.ts imports `db` from ./db, which connects to DATABASE_URL (the real
 // Neon database) at import time. Swap it for an in-process PGlite Postgres
 // built from shared/schema.ts so these tests never touch a real database.
@@ -51,13 +54,157 @@ async function allPayments(billId: number): Promise<Payment[]> {
   return rows.sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime());
 }
 
-const summarize = (rows: Payment[]) => rows.map(p => [new Date(p.dueDate).getMonth() + 1, p.status]);
+const summarize = (rows: Payment[]) => rows.map(p => [new Date(p.dueDate).getUTCMonth() + 1, p.status]);
 
 const SEP = new Date(2026, 8, 1);
 const OCT = new Date(2026, 9, 1);
 
 beforeEach(async () => {
   await db.execute(sql`TRUNCATE TABLE payments, bills RESTART IDENTITY`);
+});
+
+// The deployed server writes due dates at UTC midnight; a US machine reads that
+// instant as the evening before. These rows reproduce that mix.
+const utcDay = (year: number, month: number, day: number) => new Date(Date.UTC(year, month, day));
+const calendarDay = (stored: Date | string) => new Date(stored).toISOString().slice(0, 10);
+
+async function dueDays(billId: number): Promise<[string, string][]> {
+  return (await allPayments(billId)).map(p => [calendarDay(p.dueDate), p.status]);
+}
+
+describe("due dates are calendar days", () => {
+  it("rolls a payment stored at UTC midnight into the next month, not a day early", async () => {
+    const bill = await createBill();
+    const oct = await createPayment(bill.id, utcDay(2026, 9, 1));
+
+    const { next } = await storage.markPaidAndReset(oct.id, { amount: "100.00", paidDate: utcDay(2026, 9, 1) });
+
+    expect(calendarDay(next.dueDate)).toBe("2026-11-01");
+  });
+
+  it("goes back to the 31st after February", async () => {
+    const bill = await createBill({ dueDay: 31 });
+    const feb = await createPayment(bill.id, utcDay(2027, 1, 28));
+
+    const { next } = await storage.markPaidAndReset(feb.id, { amount: "100.00", paidDate: utcDay(2027, 1, 28) });
+
+    expect(calendarDay(next.dueDate)).toBe("2027-03-31");
+  });
+
+  it("undo removes the queued row even when the two rows were written at different hours", async () => {
+    const bill = await createBill();
+    const oct = await createPayment(bill.id, utcDay(2026, 9, 1), "paid");
+    await createPayment(bill.id, new Date(Date.UTC(2026, 10, 1, 6)));
+
+    await storage.revertPayment(oct.id);
+
+    expect(await dueDays(bill.id)).toEqual([["2026-10-01", "pending"]]);
+  });
+
+  it("editing a bill keeps its unpaid payment in the same month", async () => {
+    const bill = await createBill();
+    await createPayment(bill.id, utcDay(2026, 9, 1));
+
+    await storage.updateBill(bill.id, { dueDay: 5 });
+
+    expect(await dueDays(bill.id)).toEqual([["2026-10-05", "pending"]]);
+  });
+
+  it("does not auto-pay a bill on its own due day", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 8, 26, 9, 0, 0));
+    try {
+      const bill = await createBill({ isAutoPay: true, dueDay: 26 });
+      await createPayment(bill.id, utcDay(2026, 8, 26));
+
+      await storage.processAutoPay();
+
+      expect(await dueDays(bill.id)).toEqual([["2026-09-26", "pending"]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("recordPayment", () => {
+  const input = (billId: number, queueNext = true) =>
+    ({ billId, amount: "100.00", dueDate: SEP, paidDate: SEP, queueNext });
+
+  it("records a paid payment and queues the next cycle", async () => {
+    const bill = await createBill();
+
+    await storage.recordPayment(input(bill.id));
+
+    expect(await dueDays(bill.id)).toEqual([["2026-09-01", "paid"], ["2026-10-01", "pending"]]);
+  });
+
+  it("a retry updates the same payment instead of adding a second one", async () => {
+    const bill = await createBill();
+    const first = await storage.recordPayment(input(bill.id));
+
+    const again = await storage.recordPayment({ ...input(bill.id), amount: "90.00" });
+
+    expect(again.id).toBe(first.id);
+    expect(again.amount).toBe("90.00");
+    expect(await allPayments(bill.id)).toHaveLength(2);
+  });
+
+  it("marks the month's unpaid row paid when one already exists", async () => {
+    const bill = await createBill();
+    const sep = await createPayment(bill.id, utcDay(2026, 8, 1));
+
+    const paid = await storage.recordPayment(input(bill.id, false));
+
+    expect(paid.id).toBe(sep.id);
+    expect(await dueDays(bill.id)).toEqual([["2026-09-01", "paid"]]);
+  });
+
+  it("queues nothing over a next month that is already paid", async () => {
+    const bill = await createBill();
+    await createPayment(bill.id, utcDay(2026, 9, 1), "paid");
+
+    await storage.recordPayment(input(bill.id));
+
+    expect(await dueDays(bill.id)).toEqual([["2026-09-01", "paid"], ["2026-10-01", "paid"]]);
+  });
+
+  it("refuses an unknown bill", async () => {
+    await expect(storage.recordPayment(input(999))).rejects.toThrow("Bill not found");
+  });
+
+  it("a final payment reuses the month's existing payment", async () => {
+    const bill = await createBill();
+    const sep = await createPayment(bill.id, utcDay(2026, 8, 1), "paid");
+
+    const { paid } = await storage.recordFinalPayment(bill.id, { amount: "100.00", paidDate: SEP, dueDate: SEP });
+
+    expect(paid.id).toBe(sep.id);
+    expect(await allPayments(bill.id)).toHaveLength(1);
+  });
+});
+
+describe("purgeBill", () => {
+  it("permanently removes an archived bill and its payments, leaving others", async () => {
+    const test = await createBill({ archived: true });
+    await createPayment(test.id, SEP, "paid");
+    const real = await createBill({ name: "Real" });
+    await createPayment(real.id, SEP, "paid");
+
+    await storage.purgeBill(test.id);
+
+    expect(await storage.getBill(test.id)).toBeUndefined();
+    expect(await allPayments(test.id)).toHaveLength(0);
+    expect(await allPayments(real.id)).toHaveLength(1);
+  });
+
+  it("refuses an active bill and changes nothing", async () => {
+    const bill = await createBill();
+    await createPayment(bill.id, SEP, "paid");
+
+    await expect(storage.purgeBill(bill.id)).rejects.toThrow("Only archived bills");
+
+    expect(await allPayments(bill.id)).toHaveLength(1);
+  });
 });
 
 describe("markPaidAndReset", () => {
@@ -68,7 +215,7 @@ describe("markPaidAndReset", () => {
     const { paid, next } = await storage.markPaidAndReset(sep.id, { amount: "100.00", paidDate: new Date(2026, 8, 2) });
 
     expect(paid.status).toBe("paid");
-    expect(new Date(next.dueDate).getTime()).toBe(OCT.getTime());
+    expect(calendarDay(next.dueDate)).toBe("2026-10-01");
     expect(summarize(await allPayments(bill.id))).toEqual([[9, "paid"], [10, "pending"]]);
   });
 
@@ -78,7 +225,7 @@ describe("markPaidAndReset", () => {
 
     const { next } = await storage.markPaidAndReset(sep.id, { amount: "100.00", paidDate: new Date(2026, 8, 2) });
 
-    expect(new Date(next.dueDate).getTime()).toBe(new Date(2027, 2, SEP.getDate()).getTime());
+    expect(calendarDay(next.dueDate)).toBe("2027-03-01");
   });
 
   it("paying ahead queues the following month without duplicating rows", async () => {
@@ -169,7 +316,7 @@ describe("revertPayment", () => {
     const bill = await createBill({ frequency: "yearly", dueMonth: 6, dueDay: 24 });
     const y2026 = await createPayment(bill.id, new Date(2026, 5, 24));
     const { next } = await storage.markPaidAndReset(y2026.id, { amount: "100.00", paidDate: new Date(2026, 5, 20) });
-    expect(new Date(next.dueDate).getTime()).toBe(new Date(2027, 5, 24).getTime());
+    expect(calendarDay(next.dueDate)).toBe("2027-06-24");
 
     await storage.revertPayment(y2026.id);
 
@@ -193,7 +340,7 @@ describe("bills with no payment rows yet", () => {
 
     const rows = await allPayments(bill.id);
     expect(summarize(rows)).toEqual([[9, "pending"]]);
-    expect(new Date(rows[0].dueDate).getTime()).toBe(new Date(2026, 8, 25).getTime());
+    expect(calendarDay(rows[0].dueDate)).toBe("2026-09-25");
     expect(rows[0].amount).toBe("528.00");
   });
 

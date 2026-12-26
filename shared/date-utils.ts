@@ -18,9 +18,11 @@ export type PayScheduleInput =
 export function getPaydaysInMonth(schedule: PayScheduleInput, year: number, month: number): Date[] {
   if (schedule.type === "monthly") {
     const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
-    return schedule.daysOfMonth
-      .map((day) => new Date(year, month, Math.min(day, lastDayOfMonth)))
-      .sort((a, b) => a.getTime() - b.getTime());
+    // A short month can clamp two configured days (30, 31) onto the same one.
+    const days = new Set(schedule.daysOfMonth.map((day) => Math.min(day, lastDayOfMonth)));
+    return Array.from(days)
+      .sort((a, b) => a - b)
+      .map((day) => new Date(year, month, day));
   }
 
   const monthStart = new Date(year, month, 1);
@@ -185,27 +187,47 @@ export function getNextOccurrenceDueDate(bill: DueDateInput, referenceDate: Date
  * Computes the next cycle's due date given the current cycle's due date,
  * the bill's frequency, and its interval (intervalYears for yearly,
  * intervalMonths for monthly). Used when rolling a payment forward.
+ *
+ * Pass the bill's dueDay so a date clamped by a short month goes back to it
+ * (Jan 31, Feb 28, Mar 31) instead of staying on the 28th.
  */
 export function getNextCycleDueDate(
   currentDueDate: Date,
   frequency: "monthly" | "yearly",
   intervalYears?: number | null,
   intervalMonths?: number | null,
+  dueDay?: number | null,
 ): Date {
+  const wantedDay = dueDay || currentDueDate.getDate();
   if (frequency === "monthly") {
     const year = currentDueDate.getFullYear();
     const step = intervalMonths && intervalMonths > 1 ? intervalMonths : 1;
     const month = currentDueDate.getMonth() + step; // 0-indexed; overflow carries into the next year via new Date
     const nextMonthDate = new Date(year, month, 1);
     const lastDayOfNextMonth = new Date(nextMonthDate.getFullYear(), nextMonthDate.getMonth() + 1, 0).getDate();
-    const day = Math.min(currentDueDate.getDate(), lastDayOfNextMonth);
+    const day = Math.min(wantedDay, lastDayOfNextMonth);
     return new Date(nextMonthDate.getFullYear(), nextMonthDate.getMonth(), day);
   }
   // yearly: Feb 29 -> Feb 28/29 next occurrence year, clamped the same way
   const nextYear = currentDueDate.getFullYear() + (intervalYears && intervalYears > 0 ? intervalYears : 1);
   const lastDayOfMonth = new Date(nextYear, currentDueDate.getMonth() + 1, 0).getDate();
-  const day = Math.min(currentDueDate.getDate(), lastDayOfMonth);
+  const day = Math.min(wantedDay, lastDayOfMonth);
   return new Date(nextYear, currentDueDate.getMonth(), day);
+}
+
+/**
+ * Due and paid dates are calendar days stored as `timestamp without time zone`
+ * and read back as UTC instants. Rows were written at different hours (UTC
+ * midnight by the deployed server, 05:00-06:00 by a US machine) but always on
+ * the right UTC day, so that date part is the day. These convert between a
+ * stored value and a local-midnight Date to do calendar arithmetic on.
+ */
+export function toCalendarDay(stored: Date): Date {
+  return new Date(stored.getUTCFullYear(), stored.getUTCMonth(), stored.getUTCDate());
+}
+
+export function fromCalendarDay(day: Date): Date {
+  return new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()));
 }
 
 /** Short human label for a bill's schedule: "Monthly", "Every 6 months", "Yearly", "Every 2 years". */
