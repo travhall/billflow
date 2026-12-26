@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { format, parseISO } from "date-fns";
 import { clsx } from "clsx";
@@ -40,7 +40,9 @@ const figure = (n: number, decimals = n % 1 ? 2 : 0) =>
 
 const sum = (rows: MonthRow[]) => sumAmounts(rows.map(r => r.amount));
 
-function Cell({ items, max, onPay, onOpen }: { items: MonthRow[]; max: number } & Pick<YearGridProps, "onPay" | "onOpen">) {
+type CellProps = { items: MonthRow[]; max: number; tabbable: boolean; onActive: () => void } & Pick<YearGridProps, "onPay" | "onOpen">;
+
+function Cell({ items, max, tabbable, onActive, onPay, onOpen }: CellProps) {
   if (!items.length) return null;
   const total = sum(items);
   const unpaid = items.filter(r => r.state !== "paid");
@@ -54,6 +56,8 @@ function Cell({ items, max, onPay, onOpen }: { items: MonthRow[]; max: number } 
     <button
       type="button"
       data-cell
+      tabIndex={tabbable ? 0 : -1}
+      onFocus={onActive}
       title={detail}
       aria-label={`${payable ? "Pay " : ""}${lead.bill.name}: ${detail}`}
       onClick={event => (payable ? onPay(payable, event.currentTarget) : onOpen(lead.bill))}
@@ -116,6 +120,15 @@ export function YearGrid({ months, current, rows, schedule, onPay, onOpen }: Yea
         .sort((a, b) => a[0].dueDate.getTime() - b[0].dueDate.getTime()),
     },
   ].filter(section => section.bills.length);
+
+  // One cell is in the Tab order (arrow keys reach the rest): the last one
+  // focused, else this month's first.
+  const [active, setActive] = useState<string | null>(null);
+  const cellKeys = sections.flatMap(section => section.bills)
+    .flatMap(list => months.filter(month => list.some(r => r.month === month)).map(month => `${list[0].bill.id}|${month}`));
+  const tabKey = active && cellKeys.includes(active)
+    ? active
+    : cellKeys.find(key => key.endsWith(`|${current}`)) ?? cellKeys[0];
 
   const totals = months.map(month => sum(inWindow.filter(r => r.month === month)));
   const highest = Math.max(1, ...totals);
@@ -183,7 +196,14 @@ export function YearGrid({ months, current, rows, schedule, onPay, onOpen }: Yea
                   </th>
                   {perMonth.map((items, i) => (
                     <td key={months[i]} className={clsx("h-8 border-b border-border px-0.5", nowTint(months[i]))}>
-                      <Cell items={items} max={max} onPay={onPay} onOpen={onOpen} />
+                      <Cell
+                        items={items}
+                        max={max}
+                        tabbable={tabKey === `${bill.id}|${months[i]}`}
+                        onActive={() => setActive(`${bill.id}|${months[i]}`)}
+                        onPay={onPay}
+                        onOpen={onOpen}
+                      />
                     </td>
                   ))}
                   <td className="border-b border-border pr-3 text-right font-mono text-xs font-semibold tabular-nums">{figure(sum(list), 0)}</td>

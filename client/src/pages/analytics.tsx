@@ -208,8 +208,8 @@ export default function Analytics() {
   const summaryCards = [
     { label: "Total Spent", value: formatCurrency(totalSpent), icon: CurrencyDollar, sub: "All time", color: "text-mark", bg: "bg-primary/10" },
     { label: "This Year", value: formatCurrency(totalThisYear), icon: CalendarBlank, sub: String(thisYear), color: "text-mark", bg: "bg-now" },
-    { label: "Monthly Average", value: formatCurrency(avgMonthly), icon: TrendUp, sub: "Last 6 months", color: "text-emerald-500", bg: "bg-emerald-500/10" },
-    { label: "Top Bill", value: topBillName, icon: Medal, sub: topBillAmount > 0 ? formatCurrency(topBillAmount) + " total" : "No data", color: "text-amber-500", bg: "bg-amber-500/10" },
+    { label: "Monthly Average", value: formatCurrency(avgMonthly), icon: TrendUp, sub: "Last 6 months", color: "text-mark", bg: "bg-now" },
+    { label: "Top Bill", value: topBillName, icon: Medal, sub: topBillAmount > 0 ? formatCurrency(topBillAmount) + " total" : "No data", color: "text-mark", bg: "bg-primary/10" },
   ];
 
   return (
@@ -488,7 +488,7 @@ export default function Analytics() {
                 <div className="divide-y divide-border/60">
                   {endedBills.map(({ bill, endedAt, firstPaid, count, total }) => (
                     <div key={bill.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-emerald-500/10 text-emerald-500">
+                      <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-paid/10 text-paid">
                         <Flag className="w-4 h-4" />
                       </div>
                       <div className="flex-1 min-w-0">

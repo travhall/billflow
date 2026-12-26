@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { usePaySchedule, useUpsertPaySchedule } from "@/hooks/use-pay-schedule";
-import { describeSchedule } from "@/lib/pay-schedule";
+import { describeSchedule, scheduleStatus } from "@/lib/pay-schedule";
 
 export function PayScheduleForm({
   initial,
@@ -85,7 +85,8 @@ export function PayScheduleForm({
 }
 
 export function PayScheduleSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { data: schedule } = usePaySchedule();
+  const { data: schedule, isError, refetch } = usePaySchedule();
+  const status = scheduleStatus(schedule, isError);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -96,7 +97,17 @@ export function PayScheduleSheet({ open, onOpenChange }: { open: boolean; onOpen
             {schedule ? describeSchedule(schedule) : "Paydays show up beside your bills once this is set."}
           </SheetDescription>
         </SheetHeader>
-        <PayScheduleForm initial={schedule ?? undefined} onDone={() => onOpenChange(false)} />
+        {/* No form until the saved schedule is known: saving over it would replace it. */}
+        {status === "set" || status === "unset" ? (
+          <PayScheduleForm initial={schedule ?? undefined} onDone={() => onOpenChange(false)} />
+        ) : status === "failed" ? (
+          <div role="alert" className="space-y-3">
+            <p className="text-sm">Your pay schedule didn't load.</p>
+            <Button type="button" onClick={() => refetch()}>Try again</Button>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        )}
       </SheetContent>
     </Sheet>
   );

@@ -53,6 +53,19 @@ authentication by design — runs locally on the owner's machine.
 - `categoryBudgets`: optional monthly spending limit per category.
 - Reverting a paid payment back to pending (`revertPayment`) is blocked server-side for bills with Auto Pay on — Auto Pay would otherwise immediately re-claim it as overdue on the next request, silently undoing the revert. Turn off Auto Pay on the bill first.
 
+## Calendar days and safe writes
+
+- Due and paid dates are calendar days read from a timestamp's UTC date. Server
+  date math must go through `toCalendarDay`/`fromCalendarDay` in
+  `shared/date-utils.ts`; local getters on a stored value are a day early on a
+  US machine. Pass `bill.dueDay` to `getNextCycleDueDate` so short months don't
+  drift it.
+- A bill has one payment per month. Pay a cycle with no row through
+  `POST /api/payments/record` (safe to retry), not by creating then resetting.
+- Deleting a single payment, or an archived bill with its payments
+  (`DELETE /api/bills/:id/permanent`), is permanent; both live in the bill sheet,
+  which History opens from a bill's name.
+
 ## Backups
 
 Nightly `pg_dump` of the Neon database to Cloudflare R2 via

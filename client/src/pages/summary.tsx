@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useBills } from "@/hooks/use-bills";
 import { usePaySchedule } from "@/hooks/use-pay-schedule";
 import { usePayments } from "@/hooks/use-payments";
-import { paydaysFor } from "@/lib/pay-schedule";
+import { paydaysFor, scheduleStatus } from "@/lib/pay-schedule";
 import { formatCurrency } from "@/lib/utils";
 import {
   buildRows,
@@ -43,7 +43,8 @@ function subline({ paid, unpaid, carried, yearly, variableDelta }: MonthSummary)
 export default function Summary() {
   const billsQuery = useBills();
   const paymentsQuery = usePayments();
-  const { data: schedule } = usePaySchedule();
+  const scheduleQuery = usePaySchedule();
+  const schedule = scheduleQuery.data;
   const openPay = useMarkPaidDialog(s => s.openDialog);
   const openAddBill = useCreateBillStore(s => s.openDialog);
   const [, navigate] = useLocation();
@@ -97,6 +98,11 @@ export default function Summary() {
   const upcoming = comingUp(rows, selected, today);
   const paydays = paydaysFor(schedule, selected);
   const parts = subline(summary);
+  const payStatus = scheduleStatus(schedule, scheduleQuery.isError);
+  const payLabel = payStatus === "loading" ? "Loading paydays"
+    : payStatus === "failed" ? "Pay schedule didn't load. Try again"
+    : paydays.length ? `paydays ${format(monthDate, "MMM")} ${paydays.map(d => d.getDate()).join(", ")}`
+    : payStatus === "set" ? "Edit pay schedule" : "Add pay schedule";
 
   // Markers for every month the list reaches into, but none trailing past the selected one.
   const listMonths = Array.from(new Set([selected, ...upcoming.map(r => r.month)]));
@@ -123,14 +129,20 @@ export default function Summary() {
       />
 
       <div className={clsx("!mt-3 grid items-start gap-3", yearly.length > 0 && "min-[860px]:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]")}>
-        <div className="rounded-xl border border-border bg-card p-3 min-[520px]:p-4" aria-live="polite">
-          <h1 tabIndex={-1} className="outline-none text-[21px] font-bold leading-tight min-[520px]:text-2xl">{monthHeadline(summary, format(monthDate, "MMMM"))}</h1>
+        <div className="rounded-xl border border-border bg-card p-3 min-[520px]:p-4">
+          {/* Only the headline is announced; a live card would read the whole list on every change. */}
+          <div aria-live="polite" aria-atomic="true">
+            <h1 tabIndex={-1} className="outline-none text-[21px] font-bold leading-tight min-[520px]:text-2xl">{monthHeadline(summary, format(monthDate, "MMMM"))}</h1>
+          </div>
           <p className="mt-1 text-[13px] text-muted-foreground">
             {parts.map(part => <span key={part}>{part} · </span>)}
-            <button type="button" onClick={() => setScheduleOpen(true)} className="relative font-semibold text-foreground underline-offset-2 hover:underline coarse:after:absolute coarse:after:-inset-3 coarse:after:content-['']">
-              {paydays.length
-                ? `paydays ${format(monthDate, "MMM")} ${paydays.map(d => d.getDate()).join(", ")}`
-                : schedule ? "Edit pay schedule" : "Add pay schedule"}
+            <button
+              type="button"
+              disabled={payStatus === "loading"}
+              onClick={() => (payStatus === "failed" ? scheduleQuery.refetch() : setScheduleOpen(true))}
+              className="relative font-semibold text-foreground underline-offset-2 hover:underline coarse:after:absolute coarse:after:-inset-3 coarse:after:content-['']"
+            >
+              {payLabel}
             </button>
           </p>
           <ComingUp items={items} {...actions} />

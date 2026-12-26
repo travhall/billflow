@@ -21,9 +21,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { EditBillDialog } from "@/components/edit-bill-dialog";
 import { useMarkPaidDialog } from "@/components/mark-paid-dialog";
-import { useDeleteBill } from "@/hooks/use-bills";
-import { useRevertPayment } from "@/hooks/use-payments";
-import { nextDue } from "@/lib/year-model";
+import { useDeleteBill, usePurgeBill } from "@/hooks/use-bills";
+import { useDeletePayment, useRevertPayment } from "@/hooks/use-payments";
+import { nextDue, paymentState } from "@/lib/year-model";
 import { clsx } from "clsx";
 import { format, parseISO } from "date-fns";
 import { formatCurrency } from "@/lib/utils";
@@ -54,11 +54,39 @@ function TrendTooltip({ active, payload }: { active?: boolean; payload?: Array<{
   );
 }
 
+function ConfirmDelete({ title, description, trigger, onConfirm }: {
+  title: string;
+  description: string;
+  trigger: React.ReactNode;
+  onConfirm: () => void;
+}) {
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+      <AlertDialogContent className="border-border bg-card">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className="border-border bg-background">Cancel</AlertDialogCancel>
+          <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={onConfirm}>
+            Delete
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 export function BillHistorySheet({ bill, payments, open, onClose }: BillHistorySheetProps) {
   const openPay = useMarkPaidDialog((s) => s.openDialog);
   const deleteBill = useDeleteBill();
   const revert = useRevertPayment();
+  const removePayment = useDeletePayment();
+  const purgeBill = usePurgeBill();
   if (!bill) return null;
+  const today = new Date();
 
   const billPayments = payments
     .filter((p) => p.billId === bill.id)
@@ -165,6 +193,18 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
           </div>
         )}
 
+        {bill.archived && (
+          <div className="flex items-center justify-between gap-3 border-b border-border px-6 py-3">
+            <p className="text-xs text-muted-foreground">{bill.endedAt ? "Ended" : "Archived"}</p>
+            <ConfirmDelete
+              title="Delete bill permanently"
+              description={`Delete "${bill.name}" and its ${billPayments.length} payment record${billPayments.length === 1 ? "" : "s"}? They leave History and Analytics, and this can't be undone.`}
+              onConfirm={() => purgeBill.mutate(bill.id, { onSuccess: onClose })}
+              trigger={<Button size="sm" variant="ghost" className="text-destructive coarse:h-11">Delete permanently</Button>}
+            />
+          </div>
+        )}
+
         {/* Stats */}
         <div className="grid grid-cols-3 divide-x divide-border border-b border-border">
           <div className="px-4 py-4 text-center">
@@ -267,13 +307,14 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
                 const paidDate = payment.paidDate
                   ? parseISO(payment.paidDate as unknown as string)
                   : null;
+                const state = paymentState(payment, today);
 
                 return (
                   <div key={payment.id} className="py-3.5 flex items-center gap-4">
                     <div className={clsx(
                       "w-2 h-2 rounded-full shrink-0",
-                      payment.status === "paid" ? "bg-paid" :
-                      payment.status === "overdue" ? "bg-due" : "bg-sel"
+                      state === "paid" ? "bg-paid" :
+                      state === "overdue" ? "bg-due" : "bg-sel"
                     )} />
 
                     <div className="flex-1 min-w-0">
@@ -281,22 +322,34 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
                         {format(dueDate, "MMMM d, yyyy")}
                       </p>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        {payment.status === "paid" && paidDate
+                        {state === "paid" && paidDate
                           ? `Paid on ${format(paidDate, "MMM d, yyyy")}`
-                          : payment.status === "overdue"
+                          : state === "overdue"
                           ? "Overdue"
                           : "Pending"}
                       </p>
-                      {payment.id === undoId && (
-                        <button
-                          type="button"
-                          onClick={() => revert.mutate({ bill, paymentId: payment.id })}
-                          disabled={revert.isPending}
-                          className="mt-1 text-xs font-semibold text-mark underline-offset-2 hover:underline coarse:min-h-11"
-                        >
-                          Undo payment
-                        </button>
-                      )}
+                      <div className="mt-1 flex gap-4">
+                        {payment.id === undoId && (
+                          <button
+                            type="button"
+                            onClick={() => revert.mutate({ bill, paymentId: payment.id })}
+                            disabled={revert.isPending}
+                            className="text-xs font-semibold text-mark underline-offset-2 hover:underline coarse:min-h-11"
+                          >
+                            Undo payment
+                          </button>
+                        )}
+                        <ConfirmDelete
+                          title="Delete payment"
+                          description={`Delete the ${formatCurrency(Number(payment.amount))} record due ${format(dueDate, "MMMM d, yyyy")} for "${bill.name}"? This can't be undone.`}
+                          onConfirm={() => removePayment.mutate(payment.id)}
+                          trigger={
+                            <button type="button" className="text-xs text-muted-foreground underline-offset-2 hover:text-destructive hover:underline coarse:min-h-11">
+                              Delete<span className="sr-only"> payment due {format(dueDate, "MMMM d, yyyy")}</span>
+                            </button>
+                          }
+                        />
+                      </div>
                     </div>
 
                     <div className="text-right shrink-0">
@@ -307,10 +360,10 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
                         variant="outline"
                         className={clsx(
                           "mt-1 text-xs font-semibold capitalize h-5 px-1.5",
-                          STATUS_BADGE[payment.status as keyof typeof STATUS_BADGE]
+                          STATUS_BADGE[state]
                         )}
                       >
-                        {payment.status}
+                        {state}
                       </Badge>
                     </div>
                   </div>

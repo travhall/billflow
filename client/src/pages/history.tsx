@@ -17,6 +17,9 @@ import { Badge } from "@/components/ui/badge";
 import { clsx } from "clsx";
 import { formatCurrency } from "@/lib/utils";
 import { STATUS_BADGE } from "@/lib/status-style";
+import { paymentState } from "@/lib/year-model";
+import { BillHistorySheet } from "@/components/bill-history-sheet";
+import { useState } from "react";
 import { parseCalendarDate } from "@/lib/calendar-date";
 import { DownloadSimple } from "@phosphor-icons/react";
 import type { Payment, Bill } from "@shared/schema";
@@ -59,6 +62,7 @@ function exportToCSV(payments: Payment[], billMap: Map<number, Bill>) {
 export default function History() {
   const { data: payments, isLoading: paymentsLoading } = usePayments();
   const { data: bills, isLoading: billsLoading } = useBills();
+  const [openBillId, setOpenBillId] = useState<number | null>(null);
 
   if (paymentsLoading || billsLoading) {
     return (
@@ -127,13 +131,18 @@ export default function History() {
               ) : (
                 sortedPayments.map((payment) => {
                   const bill = billMap.get(payment.billId);
+                  const state = paymentState(payment, new Date());
                   return (
                     <TableRow key={payment.id} className="hover:bg-muted/30 transition-colors border-border/50">
                       <TableCell className="font-medium text-foreground">
                         <span className="flex items-center gap-2">
-                          {bill?.name || "Unknown Bill"}
+                          {bill ? (
+                            <button type="button" onClick={() => setOpenBillId(bill.id)} className="text-left underline-offset-2 hover:underline coarse:min-h-11">
+                              {bill.name}
+                            </button>
+                          ) : "Unknown Bill"}
                           {bill?.endedAt ? (
-                            <Badge variant="outline" className="font-normal text-xs text-emerald-700 dark:text-emerald-400 border-emerald-500/30">
+                            <Badge variant="outline" className="font-normal text-xs text-paid border-paid/30">
                               Ended {format(parseCalendarDate(bill.endedAt), "MMM yyyy")}
                             </Badge>
                           ) : bill?.archived && (
@@ -169,10 +178,10 @@ export default function History() {
                           variant="outline"
                           className={clsx(
                             "text-xs font-semibold capitalize",
-                            STATUS_BADGE[payment.status as keyof typeof STATUS_BADGE]
+                            STATUS_BADGE[state]
                           )}
                         >
-                          {payment.status}
+                          {state}
                         </Badge>
                       </TableCell>
                     </TableRow>
@@ -183,6 +192,12 @@ export default function History() {
           </Table>
         </div>
       </motion.div>
+      <BillHistorySheet
+        bill={bills?.find(b => b.id === openBillId) ?? null}
+        payments={payments ?? []}
+        open={openBillId !== null}
+        onClose={() => setOpenBillId(null)}
+      />
     </Layout>
   );
 }
