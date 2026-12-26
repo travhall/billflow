@@ -15,6 +15,7 @@ import type { Bill, Payment, CategoryBudget } from "@shared/schema";
 const Summary = lazy(() => import("@/pages/summary"));
 const History = lazy(() => import("@/pages/history"));
 const Upcoming = lazy(() => import("@/pages/upcoming"));
+const Year = lazy(() => import("@/pages/year"));
 const Analytics = lazy(() => import("@/pages/analytics"));
 const CalendarPage = lazy(() => import("@/pages/calendar"));
 
@@ -40,7 +41,7 @@ function Router() {
     <Suspense fallback={<div className="p-8 text-center text-muted-foreground">Loading…</div>}>
       <Switch>
         <Route path="/" component={Summary} />
-        <Route path="/year" component={Upcoming} />
+        <Route path="/year" component={Year} />
         <Route path="/history" component={History} />
         <Route path="/upcoming" component={Upcoming} />
         <Route path="/calendar" component={CalendarPage} />
