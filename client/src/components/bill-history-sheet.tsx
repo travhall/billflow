@@ -128,18 +128,21 @@ export function BillHistorySheet({ bill, payments, open, onClose }: BillHistoryS
             </div>
             <div className="min-w-0">
               <SheetTitle className="text-xl font-display font-bold truncate">{bill.name}</SheetTitle>
-              <SheetDescription className="flex items-center gap-2 mt-1">
-                <Badge variant="outline" className="text-xs font-normal">
-                  {bill.category}
-                </Badge>
-                <Badge variant="outline" className="text-xs font-normal">
-                  {describeFrequency(bill)}
-                </Badge>
-                {bill.isAutoPay && (
-                  <Badge variant="outline" className={clsx("text-xs", AUTO_BADGE)}>
-                    Auto Pay
+              {/* A div, not the default paragraph: Badge renders divs. */}
+              <SheetDescription asChild>
+                <div className="flex items-center gap-2 mt-1">
+                  <Badge variant="outline" className="text-xs font-normal">
+                    {bill.category}
                   </Badge>
-                )}
+                  <Badge variant="outline" className="text-xs font-normal">
+                    {describeFrequency(bill)}
+                  </Badge>
+                  {bill.isAutoPay && (
+                    <Badge variant="outline" className={clsx("text-xs", AUTO_BADGE)}>
+                      Auto Pay
+                    </Badge>
+                  )}
+                </div>
               </SheetDescription>
             </div>
           </div>
