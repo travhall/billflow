@@ -4,6 +4,8 @@ import { getNextOccurrenceDueDate } from "@shared/date-utils";
 
 export type NotificationPermission = "granted" | "denied" | "default";
 
+const NOTIFICATION_ICON = "/icon-192.png";
+
 export function getNotificationPermission(): NotificationPermission {
   if (!("Notification" in window)) return "denied";
   return Notification.permission as NotificationPermission;
@@ -21,8 +23,8 @@ function sendNotification(title: string, body: string, tag: string) {
   new Notification(title, {
     body,
     tag,
-    icon: "/favicon.ico",
-    badge: "/favicon.ico",
+    icon: NOTIFICATION_ICON,
+    badge: NOTIFICATION_ICON,
   });
 }
 
@@ -57,7 +59,7 @@ export function sendTestNotification() {
   new Notification("🔔 BillFlow Test", {
     body: "Notifications are working! You'll be reminded before bills are due.",
     tag: `billflow-test-${Date.now()}`,
-    icon: "/favicon.ico",
+    icon: NOTIFICATION_ICON,
   });
 }
 
