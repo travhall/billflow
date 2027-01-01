@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     buildCommand: pnpm install && pnpm build
-    startCommand: pnpm start
+    startCommand: node dist/index.cjs
     envVars:
       - key: NODE_ENV
         value: production

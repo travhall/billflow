@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import type { Server } from "http";
 import { storage } from "./storage";
+import { createStartupGate } from "./startup";
 import { api } from "@shared/routes";
 import { z } from "zod";
 
@@ -27,8 +28,18 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  await seedData();
-  await storage.processAutoPay();
+  // The server starts listening without waiting for the database, so sign-in
+  // and the page itself load straight away. Only API calls wait for this.
+  const ready = createStartupGate(async () => {
+    await seedData();
+    await storage.processAutoPay();
+  });
+  ready().catch((err) => console.error("Startup database work failed, will retry on the next API call:", err));
+
+  app.use("/api", async (_req, _res, next) => {
+    await ready();
+    next();
+  });
 
   // Bills
   app.get(api.bills.list.path, async (req, res) => {

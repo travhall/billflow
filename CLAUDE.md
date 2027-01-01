@@ -75,13 +75,17 @@ Nightly `pg_dump` of the Neon database to Cloudflare R2 via
 
 Optionally deployed to [Render](https://render.com) (`render.yaml` at
 repo root, free tier) for access away from the local machine. Render
-runs the same `pnpm build`/`pnpm start` as local production mode — no
-code differences between local and deployed. Protected by HTTP Basic
+runs the same build as local production mode, started with
+`node dist/index.cjs` directly (skips pnpm's startup cost) — no code
+differences between local and deployed. Protected by HTTP Basic
 Auth (`BASIC_AUTH_USER`/`BASIC_AUTH_PASS` env vars, unset locally by
 default) since the deployed instance has a public URL and this app has
 no other authentication. Free-tier services sleep after 15 minutes idle;
 the first request after a sleep period takes 30-60s to wake — expected
-behavior, not a bug.
+behavior, not a bug. `GET /healthz` (no auth, no database) is there for an
+uptime monitor to ping so the service stays awake. The server listens before
+its startup database work finishes; only `/api` waits for it
+(`server/startup.ts`).
 
 ## Conventions
 

@@ -21,6 +21,12 @@ declare module "http" {
   }
 }
 
+// For an uptime monitor that keeps the free Render service awake. Ahead of
+// Basic Auth and free of database calls, so pings don't wake Neon as well.
+app.get("/healthz", (_req, res) => {
+  res.set("Cache-Control", "no-store").send("ok");
+});
+
 app.use(
   express.json({
     verify: (req, _res, buf) => {

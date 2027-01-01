@@ -10,5 +10,9 @@ if (!process.env.DATABASE_URL) {
   );
 }
 
-export const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+export const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  // Without a limit, a database that never answers would hang requests forever.
+  connectionTimeoutMillis: 15_000,
+});
 export const db = drizzle(pool, { schema });
